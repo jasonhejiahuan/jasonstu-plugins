@@ -1,3 +1,4 @@
+import { SSH_DPAPI_CODE, SSH_DPAPI_MESSAGE } from "./credentials.mjs";
 import { MetasoError } from "./metaso-client.mjs";
 import { runDeepResearch } from "./deep-research.mjs";
 import { FRONTIER_NAME, FRONTIER_RESOURCE_POLICY } from "./settings.mjs";
@@ -386,6 +387,9 @@ function toolResult(toolName, value, notice = null) {
 }
 
 function errorResult(error) {
+  if (error?.code === SSH_DPAPI_CODE) {
+    error = new MetasoError(SSH_DPAPI_MESSAGE, { channel: "configuration", code: SSH_DPAPI_CODE });
+  }
   const normalized =
     error instanceof MetasoError
       ? error.toJSON()

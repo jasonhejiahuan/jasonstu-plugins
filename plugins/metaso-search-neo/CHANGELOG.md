@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1 — 2026-12-24
+
+- Report Windows SSH DPAPI decryption failures through MCP and document recovery without automatic retries or credential replacement.
+
 ## 0.4.0 — 2026-12-24
 
 - Use a noninteractive login Keychain helper for new macOS credentials with a visible private plaintext fallback on save failure. Stop automatically calling the interactive legacy CLI.

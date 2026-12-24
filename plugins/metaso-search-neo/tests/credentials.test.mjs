@@ -396,7 +396,8 @@ test("Keychain rotation verifies before publication and preserves locked records
 });
 
 test("native DPAPI round trip and tamper rejection", { skip: process.platform !== "win32" }, t => {
-  const { store } = fixture(t);
+  const environment = {};
+  const { store } = fixture(t, { environment });
   const status = store.write({key, name:"dpapi"});
   assert.equal(status.storage, "windows_dpapi");
   const data = JSON.parse(readFileSync(store.path, "utf8"));
@@ -407,6 +408,10 @@ test("native DPAPI round trip and tamper rejection", { skip: process.platform !=
   data.ciphertext = bytes.toString("base64");
   writeFileSync(store.path, JSON.stringify(data));
   assert.throws(() => store.read(), {code:"PROTECTED_KEY_UNAVAILABLE"});
+  environment.SSH_CONNECTION = "test-session";
+  const before = readFileSync(store.path, "utf8");
+  assert.throws(() => store.read(), {code:"WINDOWS_SSH_DPAPI_UNAVAILABLE"});
+  assert.equal(readFileSync(store.path, "utf8"), before);
 });
 
 test("native macOS silent Keychain lifecycle", { skip: process.platform !== "darwin" || !process.env.METASO_TEST_NATIVE_KEYCHAIN }, t => {

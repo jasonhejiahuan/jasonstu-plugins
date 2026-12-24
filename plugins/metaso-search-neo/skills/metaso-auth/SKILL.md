@@ -23,6 +23,12 @@ Report the saved credential storage and any warning after setup. If credential.w
 
 When reporting status, show `lastSuccessfulSearch` with its time zone, or say no local success is recorded. This field does not verify current access.
 
+## Windows SSH and DPAPI
+
+If a tool returns `WINDOWS_SSH_DPAPI_UNAVAILABLE`, or this code appears in `metaso_auth_status.credential.error` or `metaso_capabilities.credentialError.code`, **tell the user that Windows could not decrypt the saved MetaSo key in this SSH session.** The encrypted record is still present even if status says `configured: false`. Windows SSH public-key sessions may lack the required user context. The error cannot establish the SSH authentication method, the root cause or whether MetaSo accepts the key.
+
+Stop automatic retries. Skip error 3000 probes and browser login. Never delete, replace or downgrade the record, change SSH settings, or ask for secrets. Suggest checking `metaso_auth_status` under the original Windows user on the same desktop, then restarting the MCP there. For headless use, an operator can provision `METASO_API_KEY` securely in the MCP host environment. Check `metaso_capabilities` for the effective source because local status may still report the inaccessible file. Keep all keys out of chat, command arguments and logs.
+
 ## MetaSo error 3000
 
 On API error `3000` (including partial failures), follow `error.recovery` once per task across all tools. **Tell the user prominently before checking.** The reported balance error alone cannot establish the cause. Before probing, check `metaso_auth_status.lastSuccessfulSearch` (UTC, null if unknown). One unverified hypothesis is that after key inactivity MetaSo may return 3000 while refreshing quota state. A long gap in local searches is a clue only. Other clients can use the key, and successful probes update this timestamp. With the same key, call `metaso_search` with `{"q":"MetaSo","scope":"webpage","size":10,"includeSummary":false,"includeRawContent":false,"conciseSnippet":false}`. Wait 30 seconds or spend that time on other assigned work, then repeat that check once. Both calls can consume credits. Respect explicit limits. Never restart recovery on a diagnostic call.

@@ -77,6 +77,12 @@ Each Windows PowerShell child removes inherited `PSModulePath` so its runtime ca
 
 These measures protect data at rest. A process with access as the same user may invoke the helper or DPAPI. Do not treat this as isolation from other apps in the same login session. Interrupted saves or failed cleanup may leave a Keychain entry. Deleting a local record does not revoke a remote key.
 
+## Windows SSH and DPAPI
+
+The MCP tries current-user DPAPI normally, including over SSH. If Windows reports a cryptographic error on decryption and the MCP inherits a nonempty `SSH_CONNECTION` or `SSH_CLIENT`, it reports `WINDOWS_SSH_DPAPI_UNAVAILABLE` as a non-retryable configuration error. These markers cannot identify the SSH login method or prove the cause. A damaged record can produce the same symptom. Without those markers the ordinary `PROTECTED_KEY_UNAVAILABLE` applies. No SSH address is included in this diagnostic.
+
+See the [Auth skill](../skills/metaso-auth/SKILL.md#windows-ssh-and-dpapi) for recovery. A failed local read does not validate the remote credential. Check the original desktop session first. For headless deployments an operator may use a secret manager to supply `METASO_API_KEY` to the MCP process. This overrides the stored key without changing it. See the [Win32-OpenSSH discussion](https://github.com/PowerShell/Win32-OpenSSH/discussions/2420).
+
 ## Priority and compatibility
 
 The client selects an explicit constructor key, then `METASO_API_KEY`, then the local credential record. Each dynamic request reloads the record. Environment keys bypass platform storage.

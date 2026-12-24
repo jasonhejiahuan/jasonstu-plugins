@@ -15,6 +15,8 @@
         "METASO_KEY_PROFILE_DIR",
         "METASO_DISABLE_KEYCHAIN",
         "METASO_ALLOW_PRIVATE_URLS",
+        "SSH_CONNECTION",
+        "SSH_CLIENT",
         "CODEX_HOME"
       ],
       "tool_timeout_sec": 900

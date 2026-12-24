@@ -10,6 +10,9 @@ import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { isLikelyMetaSoApiKey } from "./metaso-keychain.mjs";
 
+export const SSH_DPAPI_CODE = "WINDOWS_SSH_DPAPI_UNAVAILABLE";
+export const SSH_DPAPI_MESSAGE = "Windows DPAPI could not decrypt the saved MetaSo key in this SSH session. The key remains encrypted. Check metaso_auth_status in the original Windows desktop session or use a securely provisioned METASO_API_KEY for the MCP process. Do not replace the saved key or retry automatically.";
+
 export class CredentialStoreError extends Error {
   constructor(message, code = "CREDENTIAL_STORE_UNAVAILABLE") {
     super(message);
@@ -112,11 +115,15 @@ export class CredentialStore {
       "$s=[Console]::In.ReadToEnd(); $scope=[Security.Cryptography.DataProtectionScope]::CurrentUser; " +
       (protect
         ? "$b=[Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes($s),$null,$scope); [Console]::Out.Write([Convert]::ToBase64String($b))"
-        : "$b=[Security.Cryptography.ProtectedData]::Unprotect([Convert]::FromBase64String($s),$null,$scope); [Console]::Out.Write([Text.Encoding]::UTF8.GetString($b))");
+        : "$data=[Convert]::FromBase64String($s); try { $b=[Security.Cryptography.ProtectedData]::Unprotect($data,$null,$scope) } " +
+          "catch [System.Security.Cryptography.CryptographicException] { exit 42 }; [Console]::Out.Write([Text.Encoding]::UTF8.GetString($b))");
     const result = this.spawnSync(this.windowsPowerShell(), [
       "-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64"),
     ], { input: value, encoding: "utf8", env: windowsPowerShellEnvironment(), windowsHide: true,
       timeout: 10000, maxBuffer: 4096, stdio: ["pipe", "pipe", "ignore"] });
+    // SSH markers describe the session, not its auth method or the underlying cause.
+    if (!protect && result.status === 42 && (this.environment.SSH_CONNECTION || this.environment.SSH_CLIENT))
+      fail(SSH_DPAPI_MESSAGE, SSH_DPAPI_CODE);
     if (result.status !== 0 || !result.stdout) fail("Windows DPAPI is unavailable.", "PROTECTED_KEY_UNAVAILABLE");
     return result.stdout;
   }

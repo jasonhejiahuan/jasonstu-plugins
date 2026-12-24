@@ -104,3 +104,50 @@ test("connection persists optional account metadata and failed enrichment still 
   await second.auth.pending;
   assert.deepEqual(second.auth.status().credential.metadata, full);
 });
+
+test("Windows SSH DPAPI errors reach MCP without browser login, retry or disclosure", async t => {
+  const { createContext, handleRequest } = await import("../mcp/server.mjs");
+  for (const marker of ["SSH_CONNECTION", "SSH_CLIENT"]) {
+    const environment = { [marker]: "private-session-marker" };
+    const store = new CredentialStore({ platform: "win32", environment });
+    store.windowsPowerShell = () => "mock";
+    let status = 42;
+    store.spawnSync = () => ({ status, stdout: status ? "" : key, stderr: "private-error" });
+    store.read = () => ({ key: store.unprotect({ version: 2, storage: "windows_dpapi", ciphertext: "fixture" }),
+      storage: "windows_dpapi", encrypted: true });
+    let writes = 0;
+    store.write = () => { writes++; };
+    let requests = 0;
+    const ctx = createContext({
+      authOptions: { store, environment, prepare: () => assert.fail("unexpected browser") },
+      settings: { read: async () => ({}), lastSuccessfulSearch: async () => null },
+      clientOptions: { credentialStore: store, environment, fetchImpl: async () => { requests++; } },
+    });
+    const call = async (name, args = {}) => {
+      const result = (await handleRequest({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }, ctx)).result;
+      assert.doesNotMatch(JSON.stringify(result), /private-session-marker|private-error|mk-aaaa/);
+      return result.structuredContent;
+    };
+    const code = "WINDOWS_SSH_DPAPI_UNAVAILABLE";
+    const { credential } = await call("metaso_auth_status");
+    assert.equal(credential.error, code);
+    assert.equal(credential.encrypted, true);
+    assert.match(credential.message, /SSH session/);
+    assert.equal((await call("metaso_capabilities")).credentialError.code, code);
+    for (const result of [await call("metaso_search", { q: "test" }), await call("metaso_auth_start", { replace: true })]) {
+      assert.equal(result.error.code, code);
+      assert.equal(result.error.channel, "configuration");
+      assert.equal(result.error.retryable, false);
+      assert.equal(result.error.recovery, undefined);
+    }
+    assert.equal(requests, 0);
+    assert.equal(writes, 0);
+    status = 1;
+    assert.equal((await call("metaso_auth_status")).credential.error, "PROTECTED_KEY_UNAVAILABLE");
+    status = 0;
+    assert.equal((await call("metaso_capabilities")).authenticated, true);
+    status = 42;
+    delete environment[marker];
+    assert.equal((await call("metaso_auth_status")).credential.error, "PROTECTED_KEY_UNAVAILABLE");
+  }
+});

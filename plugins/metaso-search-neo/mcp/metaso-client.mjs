@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { basename, extname, join, resolve } from "node:path";
-import { CredentialStore } from "./credentials.mjs";
+import { CredentialStore, SSH_DPAPI_CODE, SSH_DPAPI_MESSAGE } from "./credentials.mjs";
 
 const DEFAULT_BASE_URL = "https://metaso.cn";
 const DEFAULT_TIMEOUT_MS = 120_000;
@@ -501,7 +501,7 @@ export class MetasoClient {
     } catch (error) {
       this.credentialError = {
         code: error.code ?? "CREDENTIAL_STORE_UNAVAILABLE",
-        message: "MetaSo credential storage is unavailable or unsafe. Run metaso_auth_start or node scripts/auth.mjs to reconnect.",
+        message: error.code === SSH_DPAPI_CODE ? SSH_DPAPI_MESSAGE : "MetaSo credential storage is unavailable or unsafe. Run metaso_auth_start or node scripts/auth.mjs to reconnect.",
       };
     }
   }

@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { CredentialStore } from "./credentials.mjs";
+import { CredentialStore, SSH_DPAPI_CODE, SSH_DPAPI_MESSAGE } from "./credentials.mjs";
 import { defaultKeyName, validateKeyName } from "./auth-contract.mjs";
 import { WebApiProvisionError, provisionApiKey } from "./web-api-provision.mjs";
 
@@ -111,7 +111,15 @@ export class AuthManager {
   status() {
     let credential;
     try { credential = this.store.status(); }
-    catch (error) { credential = { configured: false, path: this.store.path, error: /^[A-Z_]+$/.test(error.code ?? "") ? error.code : "CREDENTIAL_STORE_UNAVAILABLE" }; }
+    catch (error) {
+      credential = {
+        configured: false, path: this.store.path,
+        error: /^[A-Z_]+$/.test(error.code ?? "") ? error.code : "CREDENTIAL_STORE_UNAVAILABLE",
+        ...(error.code === SSH_DPAPI_CODE ? {
+          storage: "windows_dpapi", encrypted: true, message: SSH_DPAPI_MESSAGE,
+        } : {}),
+      };
+    }
     return { ...this.session, credential, environmentOverridesFile: Boolean(this.environment.METASO_API_KEY), authentication: "local_browser_setup", nativeOAuth: false };
   }
 
