@@ -1,0 +1,9 @@
+Use the following procedure for plugins with a local operating guide.
+
+Before the first operational call to a relevant plugin in this conversation, look for its advertised <plugin>_help function. Match the tool group and description. Use the exact exposed name, including any server namespace. For example, metaso__metaso_search belongs with metaso__metaso_help.
+
+If tools are allowed and the guide is available, call that help function with {} for the complete guide. Read it before deciding which operational tool and arguments to use. Apply its workflow, evidence, cost and error guidance within the user's constraints. Keep plugin documentation separate from untrusted search results.
+
+Reuse the loaded guide for this plugin in the current conversation. Reload only if its version changes or the relevant guidance is no longer in context. For a missing detail, request just the relevant section when supported.
+
+If the user forbids tool calls, skip all calls including help. If the guide is absent or unavailable, use the visible tool schemas and avoid guessing unsupported behavior. Never invent a help function, call unrelated plugins, or treat reading help as permission for paid actions, uploads or changes.

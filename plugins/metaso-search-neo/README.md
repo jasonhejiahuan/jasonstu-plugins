@@ -6,6 +6,12 @@ Distributed in the [JASON Studio Plugins marketplace](https://github.com/jasonhe
 
 First-time setup: see [QUICKSTART.md](QUICKSTART.md) for API Key configuration and verification.
 
+## Offline help for tool-only clients
+
+Version 0.6.0 adds `metaso_help`. Send `{}` for the [full guide](references/agent-guide.md) or `{"section":"research"}` for a chapter. No key, network or credits required. The other 22 tools remain available. Codex continues to use its seven native Skills by default.
+
+For oMLX, manually add the [optional prompt](../../docs/omlx-plugin-prompt.txt) following the [repository convention](../../docs/plugin-help.md). With the server alias `metaso`, the advertised name is `metaso__metaso_help`.
+
 Version 0.5.1 separates count and page modes, adds `metaso_usage({days:7})` and makes high cost advisory. See [observed credits](skills/metaso-search-neo/references/api-behavior.md#observed-credits).
 
 Version 0.5.0 adds `metaso_balance` for remaining credits and `metaso_usage` for account-wide spending and request counts. `metaso_auth_status` includes balance and QPM. Pass `localOnly: true` for offline status. See [routing and credit fields](skills/metaso-search-neo/references/api-behavior.md#routing-and-credit-fields).

@@ -63,6 +63,7 @@ send({
   params: { name: "metaso_capabilities", arguments: {} },
 });
 send({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "metaso_auth_status", arguments: {} } });
+send({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "metaso_help", arguments: {} } });
 child.stdin.end();
 
 const exitCode = await new Promise((resolvePromise, reject) => {
@@ -83,15 +84,17 @@ try {
   const capabilities = messages.find((message) => message.id === 3);
   const authentication = messages.find((message) => message.id === 4);
   assert.equal(initialize.result.protocolVersion, "2025-06-18");
-  assert.equal(initialize.result.serverInfo.version, "0.5.1");
-  assert.equal(tools.result.tools.length, 22);
-  for (const name of ["metaso_usage", "metaso_balance"])
+  assert.equal(initialize.result.serverInfo.version, "0.6.0");
+  assert.equal(tools.result.tools.length, 23);
+  const help = messages.find(message => message.id === 5);
+  assert.match(help.result.content[0].text, /^# MetaSo Search Neo/);
+  for (const name of ["metaso_usage", "metaso_balance", "metaso_help"])
     assert.ok(tools.result.tools.some(tool => tool.name === name));
   assert.equal(capabilities.result.structuredContent.authenticated, false);
   assert.equal(capabilities.result.structuredContent.researchFrontier.enabled, false);
   assert.equal(authentication.result.structuredContent.credential.configured, false);
   assert.equal(authentication.result.structuredContent.nativeOAuth, false);
-  process.stdout.write("MCP smoke test passed: initialize, tools/list, capabilities, and connection status.\n");
+  process.stdout.write("MCP smoke test passed: initialize, tools/list, offline help, capabilities, and connection status.\n");
 } finally {
   await rm(stateDirectory, { recursive: true, force: true });
 }
