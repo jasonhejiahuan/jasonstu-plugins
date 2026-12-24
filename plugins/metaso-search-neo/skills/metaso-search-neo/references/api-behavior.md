@@ -24,6 +24,24 @@ Read this reference when selecting advanced parameters, interpreting failures, o
 | `metaso_topic_search` | `POST /api/open/search/v2` with `searchTopicId` |
 | `metaso_bookshelf_upload` | `PUT /api/open/book` |
 
+## Routing and credit fields
+
+| Need | Tool | Route |
+|---|---|---|
+| Sources to synthesize locally | `metaso_search` | v1 search |
+| Full page by URL | `metaso_read_url` | v1 reader |
+| Cited answer with model choice or messages | `metaso_answer` | v1 chat |
+| One native turn or session follow-up | `metaso_research` | Open search v2 |
+| Answer from one topic | `metaso_topic_search` | Open search v2 with searchTopicId |
+| Multi-round report | `metaso_deep_research` | Multiple v1 calls |
+| Balance only | `metaso_balance` | GET /api/my-info → data.user.creditRest |
+| Connection and plan limit | `metaso_auth_status` | Balance plus GET /api/dashboard/qpm → data.qpm |
+| Spending and requests | `metaso_usage` | GET /api/dashboard/daily-usage twice, metric=credit and metric=request |
+
+`credits` is usage. `remainingCredits` is an account snapshot. Never subtract usage again. Zero is valid. Null means unknown. Concurrent callers and reporting delays may affect snapshots. Open v2 can supply `balance` directly. Otherwise credit-bearing results and native research get one best-effort balance read per outer tool call. Deep reports keep `diagnostics.creditsObserved`. Plain Markdown Reader has no usage metadata.
+
+Dashboard routes are internal to [MetaSo statistics](https://metaso.cn/search-api/bashboard), verified with Bearer auth on 2026-12-24. Dashboard reads use the official origin only, reject redirects and time out after 3.5 seconds without retries. A dashboard failure cannot replay a paid operation. Explicit balance or usage failures return DASHBOARD_UNAVAILABLE. Status supports `localOnly:true`. History covers all keys, defaults to today in Asia/Shanghai and accepts up to 31 inclusive dates. Both counters are sums of dashboard buckets. The plugin does not derive per-key quotas.
+
 ## Stable enums
 
 Search scopes are `webpage`, `document`, `scholar`, `image`, `video`, and `podcast`. Use `paper` only when working with the separate official remote MCP schema.
@@ -52,7 +70,7 @@ MetaSo often returns HTTP 200 for business errors. The MCP client rejects nonzer
 | 2005 | Invalid public API key |
 | 401 | Invalid Open API authentication |
 | 400 / 1000 | Invalid parameters |
-| 3000 | Reported insufficient balance. Follow the bounded [recovery procedure](../SKILL.md#metaso-error-3000) once, even when automatic retries are disabled. |
+| 3000 | Reported insufficient balance. Follow the bounded [recovery procedure](../../metaso-auth/SKILL.md#metaso-error-3000) once, even when automatic retries are disabled. |
 | 4000 | Reader data not found |
 | 404 | Topic/file deleted or inaccessible |
 | 500 / 5000 | Server or internal error |

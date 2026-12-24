@@ -1,11 +1,15 @@
 ---
 name: metaso-auth
-description: Connect or reconnect the MetaSo plugin, create a named API Key after interactive login, import an existing named Key, or check local connection progress.
+description: Check remaining credits, usage, QPM or login status. Connect or reconnect the MetaSo plugin, create a named API Key after interactive login, import an existing named Key, or check local connection progress.
 ---
 
 # Connect MetaSo
 
-Use `metaso_auth_status` to inspect local connection state. When the user requests connection or setup, call `metaso_auth_start`. It opens an isolated browser on the MCP host; the user completes MetaSo login there. The program creates a unique named Key by default and saves it locally without returning its value. First use may install pinned Playwright and, if Chrome/Edge is unavailable, Chromium.
+Balance only → `metaso_balance`. Login or plan QPM → `metaso_auth_status` (offline: `localOnly:true`). Spending or request counts → `metaso_usage` only on request. Defaults to today across keys (Asia/Shanghai). Use start/end YYYY-MM-DD for up to 31 days. Poll setup with localOnly until complete.
+
+`credits` = used. `remainingCredits` = account balance (null unknown). Do not request usage history unless asked.
+
+When the user requests connection or setup, call `metaso_auth_start`. It opens an isolated browser on the MCP host; the user completes MetaSo login there. The program creates a unique named Key by default and saves it locally without returning its value. First use may install pinned Playwright and, if Chrome/Edge is unavailable, Chromium.
 
 This is the plugin's local connection workflow, not Codex-native OAuth. It needs a desktop browser on the MCP host. Do not claim that `authentication: ON_INSTALL` invokes it automatically.
 

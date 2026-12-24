@@ -1,5 +1,6 @@
 import { SSH_DPAPI_CODE, SSH_DPAPI_MESSAGE } from "./credentials.mjs";
-import { MetasoError } from "./metaso-client.mjs";
+import { accountStatus, accountUsage, checkBalance, withBalance } from "./account.mjs";
+import { MetasoClient, MetasoError } from "./metaso-client.mjs";
 import { runDeepResearch } from "./deep-research.mjs";
 import { FRONTIER_NAME, FRONTIER_RESOURCE_POLICY } from "./settings.mjs";
 import { validateToolArguments } from "./schema.mjs";
@@ -20,12 +21,12 @@ const MODEL_SCHEMA = {
 const TOOLS = [
   {
     name: "metaso_auth_start",
-    description: "Connect MetaSo in an isolated browser: the user logs in, then create a uniquely named API Key or import an exact existing name into private plugin-local storage. First use installs pinned browser support. Call only when the user requests connection/setup. This is local setup, not Codex-native OAuth. Never accept or return an API Key in chat. Returns immediately; check metaso_auth_status.",
+    description: "Only on user request: open browser login, create or import a named key. Never pass secrets. Poll metaso_auth_status.",
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     inputSchema: {
       type: "object",
       properties: {
-        name: { type: "string", minLength: 1, maxLength: 20, description: "MetaSo API Key display name (at most 20 characters), never the Key value. Required in import mode; generated uniquely in create mode." },
+        name: { type: "string", minLength: 1, maxLength: 20, description: "Display name only. Required for import." },
         mode: { type: "string", enum: ["create", "import"], default: "create" },
         replace: { type: "boolean", default: false, description: "Explicitly replace the locally saved credential. Does not revoke or regenerate a MetaSo Key." },
         timeout_seconds: { type: "integer", minimum: 30, maximum: 900, default: 600 },
@@ -35,9 +36,24 @@ const TOOLS = [
   },
   {
     name: "metaso_auth_status",
-    description: "Report credential.storage, encrypted and any plaintext fallback warning to the user. Read lastSuccessfulSearch (UTC or null for the active key), local MetaSo connection progress and credential metadata, including captured account username, masked phone, email and account type when available. Account total and daily quotas are shared across its API Keys; independent per-Key limits are not supported. Never returns Key values and makes no billable API call. configured means locally stored, not an online validity check.",
-    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    description: "Login and QPM, last search and balance. Report storage warnings. localOnly skips dashboard reads.",
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    inputSchema: { type: "object", properties: { localOnly: { type: "boolean" } }, additionalProperties: false },
+  },
+  {
+    name: "metaso_balance",
+    description: "Live remaining account credits only.",
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  },
+  {
+    name: "metaso_usage",
+    description: "Account spending and request totals across keys. Default today in Shanghai. One date or inclusive range up to 31 days.",
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    inputSchema: {
+      type: "object", additionalProperties: false,
+      properties: { start: { type: "string", description: "YYYY-MM-DD" }, end: { type: "string", description: "YYYY-MM-DD" } },
+    },
   },
   {
     name: "metaso_auth_cancel",
@@ -47,8 +63,7 @@ const TOOLS = [
   },
   {
     name: "metaso_capabilities",
-    description:
-      "Show MetaSo scopes, models, limits, compatibility rules, authentication state, and the plugin-wide Research Frontier setting. Does not call a billable API.",
+    description: "Local tool capabilities, scopes, models, credential source and Frontier settings.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
   {
@@ -69,8 +84,7 @@ const TOOLS = [
   },
   {
     name: "metaso_resource_catalog",
-    description:
-      "List topic, topic-file, and bookshelf IDs recorded locally by this plugin. Use it to recover exact IDs before status checks or destructive deletion. It cannot list resources created outside this plugin.",
+    description: "Find locally recorded topic, file and bookshelf IDs. Records may be incomplete.",
     inputSchema: {
       type: "object",
       properties: {
@@ -81,17 +95,16 @@ const TOOLS = [
   },
   {
     name: "metaso_search",
-    description:
-      "Search webpages, documents, scholarly works, images, videos, or podcasts. Returns structured MetaSo results and per-call credits. size and page are mutually exclusive; raw content is webpage-only.",
+    description: "v1 source list for your own synthesis. Use size or page. Large context for raw content or many hits.",
     inputSchema: {
       type: "object",
       required: ["q"],
       not: { required: ["size", "page"] },
       properties: {
-        q: { type: "string", minLength: 1, description: "Search query (official API name)." },
+        q: { type: "string", minLength: 1, description: "Keywords." },
         scope: SEARCH_SCOPE_SCHEMA,
-        size: { type: "integer", enum: [10, 20, 30, 40, 50, 100], description: "Prefer 10, 20, 30, 40, 50, or 100. An upper target, not guaranteed count; use 50 or 100 for broader retrieval." },
-        page: { oneOf: [{ type: "integer", minimum: 1, maximum: 10 }, { type: "string", enum: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"] }], description: "Alternative to size; official page control (1-10, ten results per page). Sent as a string." },
+        size: { type: "integer", enum: [10, 20, 30, 40, 50, 100], description: "Upper target. Use 10 for small checks." },
+        page: { oneOf: [{ type: "integer", minimum: 1, maximum: 10 }, { type: "string", enum: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"] }], description: "One page, up to 10 results." },
         includeSummary: { type: "boolean", description: "Enhance recall using webpage summaries." },
         includeRawContent: { type: "boolean", description: "Fetch full source text; webpage only." },
         conciseSnippet: { type: "boolean", description: "Return about three sentences of original matching text." },
@@ -101,8 +114,7 @@ const TOOLS = [
   },
   {
     name: "metaso_read_url",
-    description:
-      "Extract a public HTTP(S) page through MetaSo Reader. JSON mode includes title, canonical URL, Markdown, and credits; Markdown mode returns text only.",
+    description: "v1 full page from one known public URL. Large context. Markdown is text-only. JSON includes metadata.",
     inputSchema: {
       type: "object",
       required: ["url"],
@@ -115,8 +127,7 @@ const TOOLS = [
   },
   {
     name: "metaso_answer",
-    description:
-      "Answer a question with MetaSo retrieval and citations. Supports simple questions, message history, six search scopes, three explicit models, and aggregated SSE output.",
+    description: "v1 cited answer to a question or messages. Choose model and scope. Use search for source lists.",
     inputSchema: {
       type: "object",
       properties: {
@@ -146,8 +157,7 @@ const TOOLS = [
   },
   {
     name: "metaso_research",
-    description:
-      "Use MetaSo's native Open/SDK generative search for cited answers, session follow-ups, language selection, highlights, and optional aggregated SSE. This is a single research turn, not the multi-round deep-research pipeline.",
+    description: "Open v2 single cited turn with session_id follow-ups and highlights. Large context possible.",
     inputSchema: {
       type: "object",
       required: ["question"],
@@ -165,8 +175,7 @@ const TOOLS = [
   },
   {
     name: "metaso_deep_research",
-    description:
-      "Run bounded multi-round research: plan queries, search multiple scopes, read selected sources, identify evidence gaps, synthesize with citations, and optionally critique/revise. Deep/high-limit configurations require allow_high_cost=true unless Research Frontier is globally enabled.",
+    description: "Multi-round search, reading and report. Large context and high cost. Require approval for allow_high_cost.",
     inputSchema: {
       type: "object",
       required: ["question"],
@@ -191,8 +200,7 @@ const TOOLS = [
   },
   {
     name: "metaso_topic_create",
-    description:
-      "Create a MetaSo topic knowledge base. Returns both topic id (search/delete) and dirRootId (file upload); preserve both identifiers.",
+    description: "Create topic. Keep id for search/delete and dirRootId for uploads.",
     inputSchema: {
       type: "object",
       required: ["name"],
@@ -205,8 +213,7 @@ const TOOLS = [
   },
   {
     name: "metaso_topic_upload",
-    description:
-      "Upload one local file to a topic using its dir_root_id. The returned file must finish asynchronous parsing before topic search.",
+    description: "Upload a local file to dir_root_id. Wait for parsing before topic search.",
     inputSchema: {
       type: "object",
       required: ["dir_root_id", "file_path"],
@@ -221,8 +228,7 @@ const TOOLS = [
   },
   {
     name: "metaso_topic_upload_directory",
-    description:
-      "Recursively upload regular non-symlink files from a local directory to a topic. Hidden files are skipped by default; concurrency and file count are bounded.",
+    description: "Upload a local directory to a topic recursively. Skips symlinks and defaults to excluding hidden files.",
     inputSchema: {
       type: "object",
       required: ["dir_root_id", "directory_path"],
@@ -271,8 +277,7 @@ const TOOLS = [
   },
   {
     name: "metaso_topic_search",
-    description:
-      "Search and answer against an Open API topic. Uses searchTopicId internally, supports follow-up session IDs, language, highlights, and aggregated SSE.",
+    description: "Open v2 cited answer restricted to topic_id. Supports session_id. Large context possible.",
     inputSchema: {
       type: "object",
       required: ["topic_id", "question"],
@@ -329,8 +334,7 @@ const TOOLS = [
   },
   {
     name: "metaso_bookshelf_upload",
-    description:
-      "Upload a local file or import a public URL into MetaSo Bookshelf. URL mode uses form encoding; file mode uses multipart. Poll and delete using the returned fileId, not Book.id.",
+    description: "Upload a file or public URL to Bookshelf. Use fileId for progress or deletion.",
     inputSchema: {
       type: "object",
       required: ["source_type"],
@@ -368,12 +372,13 @@ const NOTICE_ELIGIBLE_TOOLS = new Set([
 ]);
 
 function jsonContent(value) {
-  return JSON.stringify(value, null, 2);
+  return JSON.stringify(value);
 }
 
 function resultText(toolName, value) {
-  if (toolName === "metaso_deep_research" && typeof value?.report === "string") return value.report;
-  if (toolName === "metaso_read_url" && typeof value?.markdown === "string") return value.markdown;
+  if (toolName === "metaso_deep_research" && typeof value?.report === "string")
+    return value.report + "\n\n" + JSON.stringify({ creditsObserved: value.diagnostics?.creditsObserved, remainingCredits: value.remainingCredits });
+  if (toolName === "metaso_read_url" && typeof value?.markdown === "string" && !Object.hasOwn(value, "remainingCredits")) return value.markdown;
   return jsonContent(value);
 }
 
@@ -477,7 +482,9 @@ export function listTools() {
 }
 
 export async function callTool(name, args, context) {
-  const { client, settings } = context;
+  const { settings } = context;
+  // Isolate mutable credential state across concurrent MCP calls and rotations.
+  const client = context.client instanceof MetasoClient ? Object.create(context.client) : context.client;
   try {
     const tool = TOOLS.find((candidate) => candidate.name === name);
     if (!tool) {
@@ -487,6 +494,9 @@ export async function callTool(name, args, context) {
       });
     }
     validateToolArguments(tool, args ?? {});
+
+    if (name === "metaso_balance") return toolResult(name, await checkBalance(client));
+    if (name === "metaso_usage") return toolResult(name, await accountUsage(client, args ?? {}));
 
     if (name.startsWith("metaso_auth_")) {
       if (!context.auth) throw new MetasoError("Connection manager unavailable.", { code: "AUTH_UNAVAILABLE", channel: "configuration" });
@@ -498,6 +508,7 @@ export async function callTool(name, args, context) {
       return toolResult(name, {
         ...context.auth.status(),
         lastSuccessfulSearch: await client.lastSuccessfulSearch?.() ?? null,
+        ...(args?.localOnly ? {} : await accountStatus(client)),
       });
     }
 
@@ -675,7 +686,7 @@ export async function callTool(name, args, context) {
     if (NOTICE_ELIGIBLE_TOOLS.has(name)) {
       notice = (await settings.consumeFirstUseNotice()).notice;
     }
-    return toolResult(name, value, notice);
+    return toolResult(name, await withBalance(client, name, value), notice);
   } catch (error) {
     return errorResult(error);
   }

@@ -5,6 +5,8 @@ description: Run a low-credit live check of MetaSo Search when the user asks to 
 
 # MetaSo Search Test
 
+Report `remainingCredits` if present. A null balance means unknown. The plugin handles the balance lookup. Never issue a second diagnostic call.
+
 Check the full path from the bundled MCP tool through authenticated REST search to usable results. A local credential check alone cannot establish success.
 
 Use a strict budget of **one** `metaso_search` tool call. If the user forbids credit use, skip the live call and say it was not tested. Otherwise use exactly these arguments, even with Research Frontier enabled.

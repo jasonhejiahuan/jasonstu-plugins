@@ -6,6 +6,8 @@ Distributed in the [JASON Studio Plugins marketplace](https://github.com/jasonhe
 
 First-time setup: see [QUICKSTART.md](QUICKSTART.md) for API Key configuration and verification.
 
+Version 0.5.0 adds `metaso_balance` for remaining credits and `metaso_usage` for account-wide spending and request counts. `metaso_auth_status` includes balance and QPM. Pass `localOnly: true` for offline status. See [routing and credit fields](skills/metaso-search-neo/references/api-behavior.md#routing-and-credit-fields).
+
 Version 0.3.4 adds [last successful search](docs/auth.md#last-successful-search) to `metaso_auth_status` and `metaso_capabilities`. This local UTC timestamp can help investigate error 3000 without spending credits.
 
 Version 0.3.1 optionally captures account display metadata after browser connection using a separate headless browser. `metaso_auth_status` returns the captured username, displayed phone, email and account type. Total and daily Token quotas are shared across all Keys of the same account; per-Key limits are not supported. See [account metadata](docs/auth.md#account-metadata-031).

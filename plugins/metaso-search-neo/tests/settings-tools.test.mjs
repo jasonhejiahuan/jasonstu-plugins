@@ -30,7 +30,7 @@ test("tool list exposes the complete stable surface", () => {
   ]) {
     assert.equal(names.has(required), true, `${required} should exist`);
   }
-  assert.equal(names.size, 20);
+  assert.equal(names.size, 22);
 });
 
 test("non-research mutations do not consume the first-answer Frontier notice", async () => {
@@ -293,6 +293,8 @@ test("explicit quick depth overrides Research Frontier deep defaults", async () 
     assert.equal(result.isError, undefined);
     assert.equal(result.structuredContent.diagnostics.depth, "quick");
     assert.equal(result.structuredContent.diagnostics.roundsCompleted, 1);
+    assert.equal(result.structuredContent.remainingCredits, null);
+    assert.match(result.content[0].text, /"remainingCredits":null/);
   } finally {
     await rm(fixture.directory, { recursive: true, force: true });
   }

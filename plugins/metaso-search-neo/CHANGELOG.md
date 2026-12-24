@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0 — 2026-12-24
+
+- Return `remainingCredits` with usage, preserving zero and returning null when balance is unavailable. Prefer native Open v2 balance. Deep research checks once at completion.
+- Add `metaso_balance` and explicit `metaso_usage` totals. Login status includes QPM and balance unless `localOnly` is set.
+- Shorten tool descriptions and flag calls with large outputs.
+
 ## 0.4.1 — 2026-12-24
 
 - Report Windows SSH DPAPI decryption failures through MCP and document recovery without automatic retries or credential replacement.

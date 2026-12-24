@@ -10,7 +10,7 @@ import { AuthManager } from "./auth.mjs";
 
 const SERVER_INFO = {
   name: "metaso-search-neo",
-  version: "0.4.1",
+  version: "0.5.0",
 };
 const SUPPORTED_PROTOCOLS = new Set(["2025-06-18", "2025-03-26", "2024-11-05"]);
 
@@ -59,7 +59,7 @@ export async function handleRequest(message, context) {
           capabilities: { tools: { listChanged: false } },
           serverInfo: SERVER_INFO,
           instructions:
-            "Use MetaSo for structured search, Reader, cited answers, bounded deep research, and topic knowledge bases. Research Frontier is plugin-global and disabled by default.",
+            "v1 search=sources, Reader=page, answer=cited chat. Open v2 research=session, topic_search=private corpus. Deep research=multi-call. credits=used, remainingCredits=balance (null unknown). Usage history only on request.",
         });
       }
       case "notifications/initialized":

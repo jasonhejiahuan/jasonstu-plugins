@@ -1,5 +1,5 @@
 interface:
   display_name: "MetaSo Auth"
-  short_description: "Connect MetaSo or check your saved credentials"
+  short_description: "Connect MetaSo or check balance, QPM and usage"
   brand_color: "#2457D6"
   default_prompt: "Use $metaso-auth to check my MetaSo connection."

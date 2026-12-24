@@ -13,7 +13,7 @@ The new sixth skill, `metaso-auth`, guides these explicit tools:
 | Tool | Behavior |
 |---|---|
 | `metaso_auth_start` | Begin visible browser setup; optional `name`, `mode: "create"` or `"import"`, `replace`, and `timeout_seconds` |
-| `metaso_auth_status` | Return setup state, nonsecret credential metadata and whether `METASO_API_KEY` overrides the file |
+| `metaso_auth_status` | Return local status plus remainingCredits and rateLimitQPM when a key is available. Use localOnly=true to skip dashboard reads |
 | `metaso_auth_cancel` | Cancel the active local session and close its browser; do not revoke a Key that may already exist |
 
 The default timeout is 600 seconds; callers may choose 30–900 seconds. Starting setup does not mean login has completed. Only `complete` means the helper saved the selected Key; a successful API request is still needed to confirm upstream access.
@@ -145,6 +145,10 @@ After browser-based creation or import, setup attempts a separate headless brows
 Optional `metadata` in the version-1 credential file preserves compatibility with existing credentials. It contains `account` (`username`, `phone`, `email`, `accountType`, `source`, `capturedAt`), `accountProfileStatus` (`available`, `partial`, `unavailable`) and `quotaScope: "account"`. Status tools and CLI status return these display fields, so users requesting status can see personal account information. Metadata has the same private-file permissions and plaintext-at-rest limitations as the Key. Missing fields are omitted, and enrichment failure does not fail otherwise successful connection. Manual imports and legacy credentials may have no metadata. A new credential replacement never inherits the previous account's metadata.
 
 Account total and daily token quotas are shared across that account's Keys; independent per-Key quota settings are not supported. Display names, editable emails and masked phones are not stable unique account identifiers. No account ID is fabricated or account merging performed. This release adds metadata to the single active credential, not multi-Key storage or selection. Existing saved credentials are enriched on a subsequent explicit browser connection/import, not by reusing the public API Key as a website login session.
+
+## Account reads
+
+MCP status uses the effective API key, which may differ from the saved profile if an environment override is present. Local CLI status and MCP `localOnly: true` stay offline. Dashboard failures leave local state intact. Only `metaso_usage` requests usage history. See [dashboard behavior](../skills/metaso-search-neo/references/api-behavior.md#routing-and-credit-fields).
 
 ## Last successful search
 

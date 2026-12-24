@@ -5,6 +5,10 @@ description: Read a known public webpage URL with MetaSo Reader and return its e
 
 # MetaSo Reader
 
+v1 Reader returns a full page, potentially large. Use Search for snippets. Markdown has no billing fields.
+
+`credits` = used. `remainingCredits` = account balance (null unknown). Do not request usage history unless asked.
+
 Use `metaso_read_url` with `url` and `format`.
 
 - `format: "markdown"` sends `Accept: text/plain` and returns `markdown` text.
@@ -21,8 +25,4 @@ For endpoint details or errors, see [API behavior](../metaso-search-neo/referenc
 
 For `WINDOWS_SSH_DPAPI_UNAVAILABLE`, report a local Windows SSH decryption failure. Preserve the encrypted key. Skip retries, 3000 probes and reauthentication. Follow [MetaSo Auth guidance](../metaso-auth/SKILL.md#windows-ssh-and-dpapi).
 
-## MetaSo error 3000
-
-On API error `3000` (including partial failures), follow `error.recovery` once per task across all tools. **Tell the user prominently before checking.** The reported balance error alone cannot establish the cause. Before probing, check `metaso_auth_status.lastSuccessfulSearch` (UTC, null if unknown). One unverified hypothesis is that after key inactivity MetaSo may return 3000 while refreshing quota state. A long gap in local searches is a clue only. Other clients can use the key, and successful probes update this timestamp. With the same key, call `metaso_search` with `{"q":"MetaSo","scope":"webpage","size":10,"includeSummary":false,"includeRawContent":false,"conciseSnippet":false}`. Wait 30 seconds or spend that time on other assigned work, then repeat that check once. Both calls can consume credits. Respect explicit limits. Never restart recovery on a diagnostic call.
-
-If the second check succeeds, tell the user and resume pending safe reads once. Preserve progress and never blindly replay writes or jobs. If the check fails or 3000 returns, stop MetaSo calls, report the error in bold and ask whether to try reconnecting with `metaso-auth`. Do not change credentials without approval. Local auth status cannot confirm recovery.
+On 3000, notify prominently and follow `error.recovery` once across all tools. Check last success first, probe twice 30 seconds apart, never replay writes, and ask before reconnecting. See [recovery limits](../metaso-auth/SKILL.md#metaso-error-3000).
