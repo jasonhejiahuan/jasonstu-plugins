@@ -11,11 +11,13 @@ v1 search → ranked sources for your synthesis. v1 answer → generated citatio
 
 Use `metaso_search` from the bundled MCP server (REST `POST /api/v1/search`).
 
-Pass official API names: `q`, `scope`, `size` OR `page`, `includeSummary`, `includeRawContent`, `conciseSnippet`.
+Only `q` is required. For 30 papers use `{"q":"...","scope":"scholar","size":30}`. For page two use `{"q":"...","scope":"scholar","page":2}`. Never combine size and page. On MUTUALLY_EXCLUSIVE drop the irrelevant field and retry once.
+
+Basic webpage search cost 3 credits in two samples. Start small for narrow tasks. Reuse results and read selected URLs.
 
 - Scopes: `webpage`, `document`, `scholar`, `image`, `video`, `podcast`. REST uses `scholar`; remote MCP docs use `paper`, only for that remote interface; use `scholar` here.
 - Prefer `size: 50` or `100` when broad retrieval helps; official UI choices are 10/20/30/40/50/100. This is an upper target: actual results may be much fewer. Report the actual returned count.
-- Alternatively use `page: "1"` through `"10"` (integers also accepted). The supplied guide describes ten results per page; do not combine with size or assume the count is guaranteed.
+- For pagination use integer pages 1–10, up to ten hits each. Keep the query, scope and filters stable. Deduplicate if switching from count mode.
 - `conciseSnippet` requests about three sentences of matching source text. `includeSummary` enhances recall using summaries, not a guarantee every result has a summary. Both default false.
 - Leave `includeRawContent` off unless full indexed text is needed; it is webpage-only and may add credits.
 

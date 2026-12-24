@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { runDeepResearch } from "../mcp/deep-research.mjs";
-import { MetasoError } from "../mcp/metaso-client.mjs";
 
 test("standard deep research plans, searches, reads, and synthesizes", async () => {
   let answerCalls = 0;
@@ -47,31 +46,25 @@ test("standard deep research plans, searches, reads, and synthesizes", async () 
   assert.equal(answerCalls, 3);
 });
 
-test("deep profile requires explicit high-cost authorization", async () => {
-  await assert.rejects(
-    runDeepResearch({}, { question: "test", depth: "deep" }),
-    (error) => error instanceof MetasoError && error.code === "HIGH_COST_CONFIRMATION_REQUIRED",
-  );
-});
-
-test("expensive standard configuration also requires authorization", async () => {
-  await assert.rejects(
-    runDeepResearch(
-      {},
-      {
-        question: "test",
-        depth: "standard",
-        max_iterations: 2,
-        queries_per_round: 6,
-        max_sources: 60,
-        max_reads: 10,
-      },
-    ),
-    (error) =>
-      error instanceof MetasoError &&
-      error.code === "HIGH_COST_CONFIRMATION_REQUIRED" &&
-      error.details.estimatedCallUpperBound > 18,
-  );
+test("cost is advisory even with explicit false or large standard limits", async () => {
+  const client = {
+    answer: async ({ question }) => ({
+      answer: question.includes("Return ONLY a JSON array")
+        ? '[{"query":"test","scope":"webpage"}]' : "Claim [S1].",
+      credits: 6,
+    }),
+    search: async () => ({ credits: 3, webpages: [{ title: "Test", link: "https://example.com" }] }),
+    readUrl: async () => ({ markdown: "Evidence", credits: 3 }),
+  };
+  for (const options of [
+    { depth: "deep" },
+    { depth: "standard", model: "fast", max_iterations: 3, max_sources: 10, max_reads: 5, allow_high_cost: false },
+    { depth: "quick", allow_high_cost: true },
+  ]) {
+    const { diagnostics } = await runDeepResearch(client, { question: "test", ...options });
+    assert.equal(diagnostics.highCost, options.depth !== "quick");
+    assert.ok(diagnostics.creditsObserved > 0);
+  }
 });
 
 test("invalid citation IDs trigger one repair pass", async () => {

@@ -103,12 +103,28 @@ export function schemaErrors(schema, value, path = "arguments") {
 }
 
 export function validateToolArguments(tool, value) {
+  // Keep cross-field rules out of the advertised search schema. Some hosts
+  // interpret nested required lists as top-level required arguments.
+  if (tool.name === "metaso_search" && value && typeof value === "object" && !Array.isArray(value)) {
+    if (Object.hasOwn(value, "size") && Object.hasOwn(value, "page")) {
+      throw new MetasoError("Send size for a result count OR page for pagination. Remove one and retry. Both are optional.", {
+        channel: "validation", code: "MUTUALLY_EXCLUSIVE", details: { requestSent: false },
+      });
+    }
+    // Older MCP clients sent strings. The REST adapter still serializes both forms.
+    if (typeof value.page === "string" && /^(?:[1-9]|10)$/.test(value.page)) {
+      value = { ...value, page: Number(value.page) };
+    }
+  }
   const errors = schemaErrors(tool.inputSchema, value);
   if (errors.length) {
-    throw new MetasoError("Tool arguments failed schema validation", {
+    const hint = tool.name === "metaso_research" && value && Object.hasOwn(value, "model")
+      ? "Remove model from metaso_research. For model selection use metaso_answer."
+      : errors[0];
+    throw new MetasoError(hint, {
       channel: "validation",
       code: "SCHEMA_VALIDATION_FAILED",
-      details: { errors: errors.slice(0, 20) },
+      details: { requestSent: false, errors: errors.slice(0, 20) },
     });
   }
 }

@@ -15,7 +15,7 @@ Use a strict budget of **one** `metaso_search` tool call. If the user forbids cr
 {"q":"MetaSo","scope":"webpage","size":10,"includeSummary":false,"includeRawContent":false,"conciseSnippet":false}
 ```
 
-Ten is the smallest supported explicit size. Keep the user's data out of the query. Do not fetch pages, invoke other providers, change settings or add further probes. This call is itself a diagnostic, so do not start another recovery cycle on error 3000. The underlying client can retry transient transport failures.
+Ten is the smallest supported explicit size. A comparable basic search used 3 credits in testing. Pricing may change. Keep the user's data out of the query. Do not fetch pages, invoke other providers, change settings or add further probes. This call is itself a diagnostic, so do not start another recovery cycle on error 3000. The underlying client can retry transient transport failures.
 
 For `WINDOWS_SSH_DPAPI_UNAVAILABLE`, report a local Windows SSH decryption failure. Preserve the encrypted key. Skip retries, 3000 probes and reauthentication. Follow [MetaSo Auth guidance](../metaso-auth/SKILL.md#windows-ssh-and-dpapi). The remote key remains unverified.
 

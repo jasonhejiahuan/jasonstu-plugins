@@ -83,7 +83,7 @@ try {
   const capabilities = messages.find((message) => message.id === 3);
   const authentication = messages.find((message) => message.id === 4);
   assert.equal(initialize.result.protocolVersion, "2025-06-18");
-  assert.equal(initialize.result.serverInfo.version, "0.5.0");
+  assert.equal(initialize.result.serverInfo.version, "0.5.1");
   assert.equal(tools.result.tools.length, 22);
   for (const name of ["metaso_usage", "metaso_balance"])
     assert.ok(tools.result.tools.some(tool => tool.name === name));

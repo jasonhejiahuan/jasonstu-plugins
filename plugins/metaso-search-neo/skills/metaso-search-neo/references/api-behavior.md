@@ -42,6 +42,22 @@ Read this reference when selecting advanced parameters, interpreting failures, o
 
 Dashboard routes are internal to [MetaSo statistics](https://metaso.cn/search-api/bashboard), verified with Bearer auth on 2026-12-24. Dashboard reads use the official origin only, reject redirects and time out after 3.5 seconds without retries. A dashboard failure cannot replay a paid operation. Explicit balance or usage failures return DASHBOARD_UNAVAILABLE. Status supports `localOnly:true`. History covers all keys, defaults to today in Asia/Shanghai and accepts up to 31 inclusive dates. Both counters are sums of dashboard buckets. The plugin does not derive per-key quotas.
 
+Use `days:7` for today and six preceding Shanghai calendar dates. Omit start and end in this mode.
+
+## Observed credits
+
+On 2026-12-24 the plugin ran nine sequential calls. Each response's usage matched the account balance change. This sample does not establish a fixed tariff.
+
+| Operation | Calls | Credits per call |
+|---|---:|---:|
+| v1 Answer fast | 2 | 6 |
+| v1 Answer fast_thinking | 2 | 6 |
+| v1 Answer ds-r1 | 2 | 30 |
+| v1 webpage search, size 10 and 30, no raw content or summaries | 2 | 3 |
+| v1 JSON Reader, example.com | 1 | 3 |
+
+Both short questions (HTTP 404 name and HTML Living Standard publisher) ran on all three models in different orders. Search returned 10 and 22 results. Open v2, raw content and complete multi-round reports were outside this sample. Do not extrapolate v1 rates to them.
+
 ## Stable enums
 
 Search scopes are `webpage`, `document`, `scholar`, `image`, `video`, and `podcast`. Use `paper` only when working with the separate official remote MCP schema.
@@ -52,10 +68,10 @@ All returned identifier fields are normalized to strings before JavaScript numbe
 
 ## Request invariants
 
-- Search `size` and `page` are mutually exclusive. Prefer the UI sizes 10/20/30/40/50/100. Page accepts integer or digit string 1–10 and is serialized as a string. Neither control guarantees the returned count.
+- Search `size` and `page` are mutually exclusive. Prefer the UI sizes 10/20/30/40/50/100. Use integer pages 1–10. The server accepts legacy digit strings and serializes pages as strings for REST. Neither control guarantees the returned count.
 - Official `q`, `includeSummary`, `includeRawContent`, and `conciseSnippet` names are exposed by the tools without legacy aliases.
-- Answer defaults to `chat_completions` (omitted upstream); only explicit `simple` is sent. Questions are serialized as `messages`. Webpage scope is omitted upstream. Model is a reasoning/latency choice, not a cost multiplier.
-- `include_raw_content` is webpage-only and can add credits per returned page.
+- Answer defaults to `chat_completions` (omitted upstream); only explicit `simple` is sent. Questions are serialized as `messages`. Webpage scope is omitted upstream.
+- `includeRawContent` is webpage-only and can add credits per returned page.
 - Reader response format is controlled by the HTTP `Accept` header. The client handles this.
 - Bookshelf URL import must be `application/x-www-form-urlencoded`; JSON URL bodies can return a business 500.
 - Topic upload uses `dirRootId`; topic search uses the topic `id` as `searchTopicId`.
@@ -110,7 +126,7 @@ Uploads likewise remain successful if optional readiness polling later fails. In
 
 ## Deep-research validation
 
-The optional bounded pipeline high-cost gate uses an estimated upper bound based on planner rounds, planned search calls, Reader calls, synthesis/critique, and a possible citation repair. A standard label does not bypass the gate when custom limits are large.
+The pipeline flags ds-r1, deep or large configurations in `diagnostics.highCost`. The legacy `allow_high_cost` input has no effect on execution. The estimated call count excludes transport retries and does not cap charges. Track actual usage and respect user budgets.
 
 After synthesis, every `[S#]` marker is checked against the returned source registry. Missing or unknown IDs trigger one repair pass. If validation still fails, the report is prefixed with a warning and `diagnostics.citationValidation.valid` remains false. Semantic support is additionally reviewed by the model in deep mode, but deterministic validation proves only citation-ID integrity.
 

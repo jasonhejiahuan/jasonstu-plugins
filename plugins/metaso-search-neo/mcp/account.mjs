@@ -61,13 +61,28 @@ function dateMillis(day) {
   return ms;
 }
 
-export async function accountUsage(client, input) {
-  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Shanghai" }).format(new Date());
+export function usageRange(input, now = new Date()) {
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Shanghai" }).format(now);
+  if (input.days !== undefined) {
+    if (!Number.isInteger(input.days) || input.days < 1 || input.days > 31 ||
+        input.start !== undefined || input.end !== undefined) {
+      throw new MetasoError("Use days (1–31) alone or omit days and send dates.", {
+        channel: "validation", code: "INVALID_RANGE", details: { requestSent: false },
+      });
+    }
+    const first = dateMillis(today) - (input.days - 1) * 86400000;
+    return { start: new Date(first).toISOString().slice(0, 10), end: today, today };
+  }
   const start = input.start ?? input.end ?? today;
   const end = input.end ?? start;
   const span = dateMillis(end) - dateMillis(start);
   if (span < 0 || span > 30 * 86400000 || end > today)
     throw new MetasoError("Use 1–31 days through today (Asia/Shanghai).", { channel: "validation", code: "INVALID_RANGE" });
+  return { start, end, today };
+}
+
+export async function accountUsage(client, input) {
+  const { start, end, today } = usageRange(input);
   client.requireApiKey();
   const total = metric => {
     const params = new URLSearchParams({ start, end, metric, type: "", key: "" });

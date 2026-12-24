@@ -5,7 +5,7 @@ description: Read a known public webpage URL with MetaSo Reader and return its e
 
 # MetaSo Reader
 
-v1 Reader returns a full page, potentially large. Use Search for snippets. Markdown has no billing fields.
+v1 Reader returns a full page, potentially large. Use Search for snippets. Markdown has no billing fields. JSON returned usage of 3 credits in one test. Reuse extracted text.
 
 `credits` = used. `remainingCredits` = account balance (null unknown). Do not request usage history unless asked.
 

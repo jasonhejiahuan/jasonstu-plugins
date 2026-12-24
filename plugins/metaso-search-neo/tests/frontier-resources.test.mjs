@@ -64,7 +64,7 @@ test("adaptive research stops before repeating queries or fetching duplicate pag
     answer: async ({ question }) => ({ answer: question.startsWith("You are planning") ? '[{"query":"same","scope":"webpage"}]' : "The conclusion is supported [S1]." }),
     search: async () => { searches += 1; return { webpages: [{ title: "Source", link: "https://example.com/a", snippet: "Evidence" }] }; },
     readUrl: async () => assert.fail("explicit max_reads=0 must win"),
-  }, { question: "test", language: "en", max_iterations: null, max_sources: null, max_reads: 0, allow_high_cost: true });
+  }, { question: "test", language: "en", max_iterations: null, max_sources: null, max_reads: 0 });
   assert.equal(searches, 1);
   assert.equal(result.diagnostics.stopReason, "repeated_queries");
 });
@@ -80,7 +80,7 @@ test("no-new-evidence stopping and invalid follow-up plans do not loop indefinit
         return { answer: invalidPlan && planners > 1 ? "Malformed output" : JSON.stringify([{ query: `new ${planners}`, scope: "webpage" }]) };
       },
       search: async () => { searches += 1; return { webpages: [{ title: "Same source", link: "https://example.com/a", snippet: "Evidence" }] }; },
-    }, { question: "test", language: "en", max_iterations: null, max_sources: null, max_reads: 0, allow_high_cost: true });
+    }, { question: "test", language: "en", max_iterations: null, max_sources: null, max_reads: 0 });
     assert.equal(searches, invalidPlan ? 1 : 2);
     assert.equal(result.diagnostics.stopReason, invalidPlan ? "invalid_plan" : "no_new_sources");
   }
@@ -91,5 +91,4 @@ test("resource schema accepts null and budgets beyond old local maxima", async (
   validateToolArguments(tool, { question: "test", max_iterations: null, max_sources: null, max_reads: null });
   validateToolArguments(tool, { question: "test", max_iterations: 12, max_sources: 500, max_reads: 120, queries_per_round: 10 });
   assert.throws(() => validateToolArguments(tool, { question: "test", max_iterations: 0 }));
-  await assert.rejects(runDeepResearch({}, { question: "test", max_iterations: null }), { code: "HIGH_COST_CONFIRMATION_REQUIRED" });
 });

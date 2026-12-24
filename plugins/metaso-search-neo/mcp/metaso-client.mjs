@@ -21,7 +21,7 @@ const recovery3000 = Object.freeze({
   instruction: "Once per task across all MetaSo tools, including parallel calls. Never restart this sequence on a probe or resumed call. Respect user limits and credit budgets.",
   notify: "First show a bold chat update in the user's language, e.g. **MetaSo returned 3000 (insufficient balance). I’ll run a small check and recheck in 30 seconds.** The cause is unconfirmed.",
   context: "Before probing, read metaso_auth_status.lastSuccessfulSearch. An inactive key might have stale quota state, but this is unverified. A timestamp cannot prove inactivity or diagnose balance.",
-  probe: "Call metaso_search once with the arguments below via the same plugin and key. This REST check can cost credits. Ignore the results as research evidence.",
+  probe: "Call metaso_search once with the arguments below via the same plugin and key. Skip if the budget cannot cover both paid checks. Ignore the results as research evidence.",
   arguments: Object.freeze({ q: "MetaSo", scope: "webpage", size: 10, includeSummary: false, includeRawContent: false, conciseSnippet: false }),
   waitSeconds: 30,
   recheck: "After the probe, wait 30 seconds or work on independent assigned tasks for that long. Run the same check once more. Local auth status cannot verify recovery.",
@@ -701,7 +701,7 @@ export class MetasoClient {
       "includeRawContent",
     );
     if (includeRawContent && scope !== "webpage") {
-      throw new MetasoError("includeRawContent is supported only for webpage search", {
+      throw new MetasoError("Remove includeRawContent or use scope=webpage", {
         channel: "validation",
         code: "RAW_CONTENT_SCOPE",
       });

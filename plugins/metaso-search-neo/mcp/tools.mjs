@@ -15,7 +15,7 @@ const SEARCH_SCOPE_SCHEMA = {
 const MODEL_SCHEMA = {
   type: "string",
   enum: ["fast", "fast_thinking", "ds-r1"],
-  description: "Reasoning/latency choice: fast (off), fast_thinking (low), ds-r1 (high). These are API model values, not a reasoning_effort field; do not infer higher credit cost from model alone.",
+  description: "v1 Answer credits observed per call (Dec 2026, may change): fast 6, fast_thinking 6, ds-r1 30.",
 };
 
 const TOOLS = [
@@ -48,11 +48,11 @@ const TOOLS = [
   },
   {
     name: "metaso_usage",
-    description: "Account spending and request totals across keys. Default today in Shanghai. One date or inclusive range up to 31 days.",
+    description: "Account totals across keys. Shanghai calendar days including today (default 1), OR inclusive start/end dates, max 31.",
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     inputSchema: {
       type: "object", additionalProperties: false,
-      properties: { start: { type: "string", description: "YYYY-MM-DD" }, end: { type: "string", description: "YYYY-MM-DD" } },
+      properties: { days: { type: "integer", minimum: 1, maximum: 31 }, start: { type: "string", description: "YYYY-MM-DD" }, end: { type: "string", description: "YYYY-MM-DD" } },
     },
   },
   {
@@ -69,7 +69,7 @@ const TOOLS = [
   {
     name: "metaso_research_frontier",
     description:
-      `Read or change the plugin-wide ${FRONTIER_NAME}. It is disabled by default. Enabling it raises default research depth, source/read limits, and model quality for later calls.`,
+      `Persistent ${FRONTIER_NAME}. Off by default. Enable only on request. Expands later searches and removes default deep research limits.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -95,16 +95,15 @@ const TOOLS = [
   },
   {
     name: "metaso_search",
-    description: "v1 source list for your own synthesis. Use size or page. Large context for raw content or many hits.",
+    description: "v1 sources. Only q required. Count: size=30. Pagination: page=2. Never combine. Basic web observed 3 credits. Raw adds context and may cost more.",
     inputSchema: {
       type: "object",
       required: ["q"],
-      not: { required: ["size", "page"] },
       properties: {
         q: { type: "string", minLength: 1, description: "Keywords." },
         scope: SEARCH_SCOPE_SCHEMA,
-        size: { type: "integer", enum: [10, 20, 30, 40, 50, 100], description: "Upper target. Use 10 for small checks." },
-        page: { oneOf: [{ type: "integer", minimum: 1, maximum: 10 }, { type: "string", enum: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"] }], description: "One page, up to 10 results." },
+        size: { type: "integer", enum: [10, 20, 30, 40, 50, 100], description: "Target count without pagination. May return fewer." },
+        page: { type: "integer", minimum: 1, maximum: 10, description: "Page number, up to 10 hits per page. Omit size." },
         includeSummary: { type: "boolean", description: "Enhance recall using webpage summaries." },
         includeRawContent: { type: "boolean", description: "Fetch full source text; webpage only." },
         conciseSnippet: { type: "boolean", description: "Return about three sentences of original matching text." },
@@ -114,7 +113,7 @@ const TOOLS = [
   },
   {
     name: "metaso_read_url",
-    description: "v1 full page from one known public URL. Large context. Markdown is text-only. JSON includes metadata.",
+    description: "v1 read one known URL. Large output. Markdown for text. JSON includes metadata and credits (observed 3).",
     inputSchema: {
       type: "object",
       required: ["url"],
@@ -127,7 +126,7 @@ const TOOLS = [
   },
   {
     name: "metaso_answer",
-    description: "v1 cited answer to a question or messages. Choose model and scope. Use search for source lists.",
+    description: "v1 cited answer. Send question OR messages with client history. Choose model here. For raw sources use search.",
     inputSchema: {
       type: "object",
       properties: {
@@ -157,7 +156,7 @@ const TOOLS = [
   },
   {
     name: "metaso_research",
-    description: "Open v2 single cited turn with session_id follow-ups and highlights. Large context possible.",
+    description: "Open v2 public cited turn. Reuse returned sessionId as session_id for follow-ups. No model option. Highlights can be large.",
     inputSchema: {
       type: "object",
       required: ["question"],
@@ -175,7 +174,7 @@ const TOOLS = [
   },
   {
     name: "metaso_deep_research",
-    description: "Multi-round search, reading and report. Large context and high cost. Require approval for allow_high_cost.",
+    description: "Multi-round v1 search + Reader + Answer report. Large context. Costs accumulate. Limit rounds and reads or use individual calls for strict budgets.",
     inputSchema: {
       type: "object",
       required: ["question"],
@@ -184,15 +183,15 @@ const TOOLS = [
         depth: { type: "string", enum: ["quick", "standard", "deep"] },
         language: { type: "string", default: "zh" },
         scopes: { type: "array", minItems: 1, uniqueItems: true, items: SEARCH_SCOPE_SCHEMA },
-        model: MODEL_SCHEMA,
-        max_iterations: { type: ["integer", "null"], minimum: 1, description: "Optional task budget; null removes the plugin round ceiling and enables evidence-driven stopping." },
-        queries_per_round: { type: "integer", minimum: 1, description: "Planner batch size, not an API limit or a target to fill." },
-        max_sources: { type: ["integer", "null"], minimum: 5, description: "Optional task budget; null removes the plugin source ceiling." },
-        max_reads: { type: ["integer", "null"], minimum: 0, description: "Optional task budget; null selects useful Reader pages without a fixed count ceiling." },
+        model: { ...MODEL_SCHEMA, description: "Synthesis only. Planning, critique and repair use fast." },
+        max_iterations: { type: ["integer", "null"], minimum: 1, description: "Round limit. null uncaps rounds." },
+        queries_per_round: { type: "integer", minimum: 1, description: "Max planned searches per round." },
+        max_sources: { type: ["integer", "null"], minimum: 5, description: "Source limit. null uncaps sources." },
+        max_reads: { type: ["integer", "null"], minimum: 0, description: "Reader limit. 0 skips reads. null uncaps reads." },
         allow_high_cost: {
           type: "boolean",
           default: false,
-          description: "Set true only after the user explicitly asks for deep/high-cost research.",
+          description: "Optional advisory only. No confirmation step or spending cap.",
         },
       },
       additionalProperties: false,
@@ -200,7 +199,7 @@ const TOOLS = [
   },
   {
     name: "metaso_topic_create",
-    description: "Create topic. Keep id for search/delete and dirRootId for uploads.",
+    description: "Create topic. id → topic_id for search, dirRootId → dir_root_id for uploads.",
     inputSchema: {
       type: "object",
       required: ["name"],
@@ -213,7 +212,7 @@ const TOOLS = [
   },
   {
     name: "metaso_topic_upload",
-    description: "Upload a local file to dir_root_id. Wait for parsing before topic search.",
+    description: "Upload file to topic dirRootId. wait_until_ready polls parsing for you.",
     inputSchema: {
       type: "object",
       required: ["dir_root_id", "file_path"],
@@ -228,7 +227,7 @@ const TOOLS = [
   },
   {
     name: "metaso_topic_upload_directory",
-    description: "Upload a local directory to a topic recursively. Skips symlinks and defaults to excluding hidden files.",
+    description: "Recursive topic upload to dirRootId. Over max_files fails before upload. wait_until_ready polls parsing.",
     inputSchema: {
       type: "object",
       required: ["dir_root_id", "directory_path"],
@@ -247,7 +246,7 @@ const TOOLS = [
   },
   {
     name: "metaso_file_status",
-    description: "Get asynchronous parse progress for one topic or bookshelf file ID.",
+    description: "Parse progress for one uploaded file. Use fileId for Bookshelf, never Book.id.",
     inputSchema: {
       type: "object",
       required: ["file_id"],
@@ -277,7 +276,7 @@ const TOOLS = [
   },
   {
     name: "metaso_topic_search",
-    description: "Open v2 cited answer restricted to topic_id. Supports session_id. Large context possible.",
+    description: "Open v2 cited turn within one topic. Use topic id, keep follow-ups in that topic. Large output.",
     inputSchema: {
       type: "object",
       required: ["topic_id", "question"],
@@ -377,7 +376,7 @@ function jsonContent(value) {
 
 function resultText(toolName, value) {
   if (toolName === "metaso_deep_research" && typeof value?.report === "string")
-    return value.report + "\n\n" + JSON.stringify({ creditsObserved: value.diagnostics?.creditsObserved, remainingCredits: value.remainingCredits });
+    return value.report + "\n\n" + JSON.stringify({ highCost: value.diagnostics?.highCost, creditsObserved: value.diagnostics?.creditsObserved, remainingCredits: value.remainingCredits });
   if (toolName === "metaso_read_url" && typeof value?.markdown === "string" && !Object.hasOwn(value, "remainingCredits")) return value.markdown;
   return jsonContent(value);
 }
@@ -429,7 +428,6 @@ function frontierDefaults(toolName, args, enabled) {
         max_sources: null,
         max_reads: null,
         model: "fast_thinking",
-        allow_high_cost: true,
         ...args,
       };
     default:

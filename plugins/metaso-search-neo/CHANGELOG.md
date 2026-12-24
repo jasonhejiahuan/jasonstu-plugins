@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1 — 2026-12-24
+
+- Advertise integer pages and reject mixed count/page requests with a correction before dispatch. Preserve legacy string pages.
+- Clarify model costs, session ownership and upload IDs. Report high cost as advisory and remove the confirmation gate.
+- Add inclusive Shanghai calendar windows to usage via `days` (1–31).
+
 ## 0.5.0 — 2026-12-24
 
 - Return `remainingCredits` with usage, preserving zero and returning null when balance is unavailable. Prefer native Open v2 balance. Deep research checks once at completion.

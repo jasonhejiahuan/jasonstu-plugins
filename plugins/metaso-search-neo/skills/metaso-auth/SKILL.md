@@ -5,7 +5,7 @@ description: Check remaining credits, usage, QPM or login status. Connect or rec
 
 # Connect MetaSo
 
-Balance only → `metaso_balance`. Login or plan QPM → `metaso_auth_status` (offline: `localOnly:true`). Spending or request counts → `metaso_usage` only on request. Defaults to today across keys (Asia/Shanghai). Use start/end YYYY-MM-DD for up to 31 days. Poll setup with localOnly until complete.
+Balance only → `metaso_balance`. Login or plan QPM → `metaso_auth_status` (offline: `localOnly:true`). Spending or request counts → `metaso_usage` only on request. Defaults to today across keys (Asia/Shanghai). For the past week use `days:7` (today plus six prior calendar days). Alternatively pass inclusive start/end YYYY-MM-DD, up to 31 days. Poll setup with localOnly until complete.
 
 `credits` = used. `remainingCredits` = account balance (null unknown). Do not request usage history unless asked.
 

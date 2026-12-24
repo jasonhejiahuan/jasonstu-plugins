@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createContext } from "../mcp/server.mjs";
-import { callTool } from "../mcp/tools.mjs";
+import { usageRange } from "../mcp/account.mjs";
+import { callTool, listTools } from "../mcp/tools.mjs";
 
 function fixture(reply, baseUrl = "https://metaso.cn") {
   const calls = [];
@@ -102,4 +103,42 @@ test("deep research performs one final balance read and emits it alongside the r
     fetch:async()=>{reads++;return Response.json(info);}}, "metaso_deep_research", {report:"report",diagnostics:{creditsObserved:6}});
   assert.equal(value.remainingCredits,0);
   assert.equal(reads,1);
+});
+
+test("relative usage includes Shanghai today across leap days and year boundaries", async () => {
+  assert.deepEqual(usageRange({ days: 7 }, new Date("2025-12-31T16:00:00Z")),
+    { start: "2025-12-26", end: "2026-01-01", today: "2026-01-01" });
+  assert.equal(usageRange({ days: 2 }, new Date("2024-03-01T00:00:00Z")).start, "2024-02-29");
+  const { run, calls } = fixture(() => ({ errCode: 0, data: { data: [] } }));
+  for (const args of [{ days: 0 }, { days: 32 }, { days: 7, start: "2025-01-01" }, { days: 1, end: "2025-01-01" }])
+    assert.ok((await run("usage", args)).isError);
+  assert.equal(calls.length, 0);
+  const { start, end, accountUsage } = (await run("usage", { days: 7 })).structuredContent;
+  assert.equal(Date.parse(end) - Date.parse(start), 6 * 86400000);
+  assert.equal(accountUsage.requests, 0);
+  assert.equal(calls.length, 2);
+  assert.ok(calls.every(c => c.params.get("start") === start && c.params.get("end") === end));
+});
+
+test("count and page are independent modes with actionable preflight failures", async () => {
+  const schema = listTools().find(t => t.name === "metaso_search").inputSchema;
+  assert.deepEqual(schema.required, ["q"]);
+  assert.equal(schema.not, undefined);
+  assert.equal(schema.properties.page.type, "integer");
+  const { run, calls } = fixture(() => ({ webpages: [] }));
+  for (const page of [1, "1", 2, "2"]) {
+    const { error } = (await run("search", { q: "papers", scope: "scholar", size: 30, page })).structuredContent;
+    assert.equal(error.code, "MUTUALLY_EXCLUSIVE");
+    assert.equal(error.details.requestSent, false);
+    assert.match(error.message, /size.*page/);
+  }
+  assert.match((await run("research", { question: "test", model: "fast" })).structuredContent.error.message, /metaso_answer/);
+  assert.equal(calls.length, 0);
+  for (const options of [{}, { size: 30 }, { page: 2 }, { page: "10" }]) {
+    const result = await run("search", { q: "papers", scope: "scholar", ...options });
+    assert.equal(result.isError, undefined);
+    const body = JSON.parse(calls.at(-1).options.body);
+    assert.equal(body.page, options.page ? String(options.page) : undefined);
+    assert.equal(body.size, options.size);
+  }
 });

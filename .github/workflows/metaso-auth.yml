@@ -30,7 +30,7 @@ jobs:
         with:
           node-version: "20"
       - run: npm run check
-      - run: node --test tests/credentials.test.mjs tests/auth-contract.test.mjs tests/auth.test.mjs tests/client.test.mjs tests/settings-tools.test.mjs tests/dashboard.test.mjs
+      - run: node --test tests/credentials.test.mjs tests/auth-contract.test.mjs tests/auth.test.mjs tests/client.test.mjs tests/settings-tools.test.mjs tests/dashboard.test.mjs tests/api-update.test.mjs tests/deep-research.test.mjs tests/frontier-resources.test.mjs
       - name: Check Windows PowerShell 5 fallback separately
         if: runner.os == 'Windows'
         shell: pwsh

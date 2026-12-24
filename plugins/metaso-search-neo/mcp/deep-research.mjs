@@ -496,27 +496,11 @@ export async function runDeepResearch(client, input = {}) {
   const estimatedCallUpperBound =
     iterations * (1 + queriesPerRound) + maxReads + synthesisCalls + 1;
   const highCost =
+    model === "ds-r1" ||
     depth === "deep" ||
     estimatedCallUpperBound > 18 ||
     maxSources > 30 ||
     maxReads > 8;
-  if (highCost && input.allow_high_cost !== true) {
-    throw new MetasoError(
-      "This research configuration can make many billable calls. Set allow_high_cost=true after the user explicitly requests deep/high-cost research.",
-      {
-        channel: "validation",
-        code: "HIGH_COST_CONFIRMATION_REQUIRED",
-        details: {
-          estimatedCallUpperBound,
-          iterations,
-          queriesPerRound,
-          maxSources,
-          maxReads,
-        },
-      },
-    );
-  }
-
   const queryPlan = [];
   const sources = [];
   const sourceKeys = new Set();
@@ -812,6 +796,7 @@ export async function runDeepResearch(client, input = {}) {
     sources,
     ...(adaptive ? { readerEvidence } : {}),
     diagnostics: {
+      highCost,
       depth,
       language,
       model,

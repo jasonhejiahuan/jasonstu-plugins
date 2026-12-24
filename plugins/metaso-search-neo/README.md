@@ -6,6 +6,8 @@ Distributed in the [JASON Studio Plugins marketplace](https://github.com/jasonhe
 
 First-time setup: see [QUICKSTART.md](QUICKSTART.md) for API Key configuration and verification.
 
+Version 0.5.1 separates count and page modes, adds `metaso_usage({days:7})` and makes high cost advisory. See [observed credits](skills/metaso-search-neo/references/api-behavior.md#observed-credits).
+
 Version 0.5.0 adds `metaso_balance` for remaining credits and `metaso_usage` for account-wide spending and request counts. `metaso_auth_status` includes balance and QPM. Pass `localOnly: true` for offline status. See [routing and credit fields](skills/metaso-search-neo/references/api-behavior.md#routing-and-credit-fields).
 
 Version 0.3.4 adds [last successful search](docs/auth.md#last-successful-search) to `metaso_auth_status` and `metaso_capabilities`. This local UTC timestamp can help investigate error 3000 without spending credits.
@@ -85,7 +87,7 @@ MetaSo's reviewed Open API does not expose a general topic-file listing endpoint
 
 If an upload succeeds but optional readiness polling fails, the returned file IDs are retained in `readinessError`; check them with `metaso_file_status` rather than uploading the same content again.
 
-Deep-research configurations are cost-gated by a conservative estimated call ceiling, not only by the visible depth label. Generated reports receive deterministic citation-ID validation; one repair pass runs when citations are missing or reference unknown IDs, and unresolved problems are surfaced in the report and diagnostics.
+Deep research reports high-cost settings without requiring confirmation. Use individual calls for strict budgets. Generated reports receive deterministic citation-ID validation; one repair pass runs when citations are missing or reference unknown IDs, and unresolved problems are surfaced in the report and diagnostics.
 
 The deep-research source registry strictly honors `max_sources`. Native MetaSo `[[n]]` citations are mapped by URL to stable `[S#]` registry entries before validation, and unmapped native markers prevent a false-positive validation result. English, Simplified Chinese, Japanese, and Korean receive deterministic script-ratio checks and one combined repair attempt; other languages are explicitly reported as unchecked.
 
@@ -116,4 +118,4 @@ The official MetaSo favicon is included as `assets/favicon.ico`; `assets/metaso-
 - **MetaSo Deep Research** (`$metaso-deep-research`): Plan and verify multi-source research reports.
 - **MetaSo Knowledge Base** (`$metaso-knowledge-base`): Upload and search topic files and manage resources.
 
-The public API tools accept official camelCase flags. Search uses `q` and string page values. Answer defaults to OpenAI-compatible messages and chat_completions; request simple format explicitly.
+The public API tools accept official camelCase flags. Search requires only `q`. Choose either `size` or integer `page`, or omit both. Answer defaults to OpenAI-compatible messages and chat_completions; request simple format explicitly.

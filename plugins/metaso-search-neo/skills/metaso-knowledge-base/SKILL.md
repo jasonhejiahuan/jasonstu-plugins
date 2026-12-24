@@ -13,7 +13,7 @@ Use the topic and Bookshelf tools from the bundled MCP server.
 
 1. `metaso_topic_create` returns topic `id` (search/delete) and `dirRootId` (upload); preserve both.
 2. Upload with `metaso_topic_upload` or `metaso_topic_upload_directory`, using `dir_root_id`. Upload only the user-selected files/directories.
-3. Wait with `metaso_wait_files_ready` until all files reach progress 100 before `metaso_topic_search`.
+3. Set `wait_until_ready:true` or poll outstanding file IDs with `metaso_wait_files_ready`. Search after progress reaches 100. Directory uploads reject more than max_files (default 50, maximum 100). Split large sets first.
 4. Use the exact returned sessionId string for topic-search follow-ups.
 
 `metaso_bookshelf_upload` accepts a file or public URL. Progress and deletion use returned `fileId`, not Book `id`. If upload succeeds but readiness fails, keep the returned file IDs and check their status; do not repeat the upload.

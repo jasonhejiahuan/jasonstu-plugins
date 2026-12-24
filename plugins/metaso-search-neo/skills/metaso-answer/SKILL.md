@@ -19,7 +19,9 @@ Supply either `question` or `messages` (roles system/user/assistant), not both. 
 | `fast_thinking` | low | More thinking when useful |
 | `ds-r1` | high | Longer thinking when useful |
 
-These are literal API `model` values. The off/low/high mapping is a selection aid, not an API `reasoning_effort` field or a guarantee of quality. Do not infer increased credits from thinking depth alone; report returned usage.
+Keep v1 history in `messages`. For an existing Open v2 session pass its exact `sessionId` as `session_id` to the originating tool. Open v2 has no model selector.
+
+Two short questions on 2026-12-24 each cost 6 credits with fast or fast_thinking and 30 with ds-r1. Prefer fast or fast_thinking for tight budgets. Report actual usage. Prices may change.
 
 Webpage is default and omitted upstream. Other documented answer scopes are `document`, `scholar`, `video`, `podcast`. Default `format` is `chat_completions` and is omitted upstream; send `format: "simple"` explicitly to request simple format.
 
