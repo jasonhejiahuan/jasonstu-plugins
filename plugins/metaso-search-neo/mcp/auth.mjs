@@ -161,7 +161,7 @@ export class AuthManager {
     if (!Number.isInteger(timeout_seconds) || timeout_seconds < 30 || timeout_seconds > 900) throw failure("INVALID_TIMEOUT", "Connection timeout must be 30–900 seconds.");
     let configured;
     try { configured = this.store.status().configured; }
-    catch (error) { if (!(replace && error.code === "INVALID_CREDENTIAL")) throw error; }
+    catch (error) { if (!(replace && ["INVALID_CREDENTIAL", "PROTECTED_KEY_UNAVAILABLE"].includes(error.code))) throw error; }
     if (configured && !replace) throw failure("CREDENTIAL_EXISTS", "A plugin credential is already stored. Use replace=true only when you intend to replace it.");
     this.acquireLock();
     this.controller = new AbortController();
@@ -190,8 +190,8 @@ export class AuthManager {
       } catch { /* Profile enrichment must not discard a successfully obtained Key. */ }
       if (signal.aborted) throw failure("CANCELLED", "Connection cancelled.");
       onState("saving");
-      this.store.write({ ...credential, metadata, replace: options.replace });
-      this.session = { ...this.session, state: "complete", message: "MetaSo Key saved locally. The MCP will load it on the next call.", completedAt: new Date().toISOString() };
+      const saved = this.store.write({ ...credential, metadata, replace: options.replace });
+      this.session = { ...this.session, state: "complete", message: saved.warning ?? "MetaSo Key saved locally. The MCP will load it on the next call.", completedAt: new Date().toISOString() };
     } catch (error) {
       // Never propagate a browser call log, page HTML, or credential through MCP.
       const code = signal.aborted ? "CANCELLED" : /^[A-Z_]+$/.test(error?.code ?? "") ? error.code : "AUTH_FAILED";

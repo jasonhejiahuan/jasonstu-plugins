@@ -1,4 +1,5 @@
 import { validateCredentialMetadata } from "./account-profile.mjs";
+import { PrivateKeychain } from "./private-keychain.mjs";
 import { randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import {
@@ -86,7 +87,10 @@ function windowsPowerShellCandidates() {
   ])];
 }
 
-/** Plaintext credentials in a private, persistent directory outside the plugin bundle. */
+const fallbackWarning = "macOS Keychain unavailable. The API key is stored in a private plaintext file. Reimport when Keychain is available.";
+function storageInfo(storage, fallback) {
+  return { storage, encrypted: storage !== "file", ...(fallback ? { warning: fallbackWarning } : {}) };
+}
 export class CredentialStore {
   constructor(options = {}) {
     this.environment = options.environment ?? process.env;
@@ -95,10 +99,65 @@ export class CredentialStore {
       ? defaultDirectory(this.environment)
       : absoluteDirectory(options.directory);
     this.path = join(this.directory, "credential.json");
+    this.vault = options.vault ?? new PrivateKeychain(this.directory);
     this.spawnSync = options.spawnSync ?? spawnSync;
     // Constructor injection is for native tests; no runtime-selection env option.
     this.powershellCandidates = options.powershellCandidates ?? windowsPowerShellCandidates();
     this.uid = typeof process.getuid === "function" ? process.getuid() : undefined;
+  }
+
+  dpapi(value, protect) {
+    // Static script only. Neither the credential nor its ciphertext is in argv.
+    const script = "$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Security; " +
+      "$s=[Console]::In.ReadToEnd(); $scope=[Security.Cryptography.DataProtectionScope]::CurrentUser; " +
+      (protect
+        ? "$b=[Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes($s),$null,$scope); [Console]::Out.Write([Convert]::ToBase64String($b))"
+        : "$b=[Security.Cryptography.ProtectedData]::Unprotect([Convert]::FromBase64String($s),$null,$scope); [Console]::Out.Write([Text.Encoding]::UTF8.GetString($b))");
+    const result = this.spawnSync(this.windowsPowerShell(), [
+      "-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64"),
+    ], { input: value, encoding: "utf8", env: windowsPowerShellEnvironment(), windowsHide: true,
+      timeout: 10000, maxBuffer: 4096, stdio: ["pipe", "pipe", "ignore"] });
+    if (result.status !== 0 || !result.stdout) fail("Windows DPAPI is unavailable.", "PROTECTED_KEY_UNAVAILABLE");
+    return result.stdout;
+  }
+
+  protect(key) {
+    if (this.platform === "win32") {
+      const ciphertext = this.dpapi(key, true);
+      if (ciphertext === key || this.dpapi(ciphertext, false) !== key) fail("DPAPI verification failed.");
+      return { version: 2, storage: "windows_dpapi", ciphertext };
+    }
+    if (this.platform !== "darwin") return { version: 1, key };
+    const id = randomBytes(16).toString("hex");
+    let added = false;
+    try {
+      if (this.environment.METASO_DISABLE_KEYCHAIN === "true") throw new Error();
+      this.vault.install();
+      this.vault.run("add", id, key);
+      added = true;
+      if (this.vault.run("get", id) !== key) throw new Error();
+      return { version: 2, storage: "macos_keychain", id };
+    } catch {
+      if (added) this.discard(id);
+      return { version: 1, key, fallback: true };
+    }
+  }
+
+  discard(id) {
+    if (id) { try { this.vault.run("delete", id); } catch { /* Never roll back a published record. */ } }
+  }
+
+  unprotect(data) {
+    if (data.version === 1) return data.key;
+    if (data.version === 2 && !Object.hasOwn(data, "key")) {
+      if (data.storage === "windows_dpapi" && this.platform === "win32" && typeof data.ciphertext === "string")
+        return this.dpapi(data.ciphertext, false);
+      if (data.storage === "macos_keychain" && this.platform === "darwin" &&
+          this.environment.METASO_DISABLE_KEYCHAIN !== "true" && typeof data.id === "string" && /^[a-f0-9]{32}$/.test(data.id)) {
+        try { return this.vault.run("get", data.id); } catch {}
+      }
+      fail("Protected credential unavailable. Unlock the original account or reconnect.", "PROTECTED_KEY_UNAVAILABLE");
+    }
   }
 
   windowsSid() {
@@ -268,12 +327,14 @@ export class CredentialStore {
       }
       if (this.platform === "win32") this.verifyWindowsAcl([this.directory, this.path]);
       const data = JSON.parse(readFileSync(descriptor, "utf8"));
-      if (data?.version !== 1 || !isLikelyMetaSoApiKey(data.key) || !validName(data.name) ||
+      const key = this.unprotect(data);
+      if (!isLikelyMetaSoApiKey(key) || !validName(data.name) ||
         typeof data.createdAt !== "string" || !Number.isFinite(Date.parse(data.createdAt))) {
         fail("The credential file is invalid. Run the MetaSo connection setup again.", "INVALID_CREDENTIAL");
       }
       const credentialMetadata = validateCredentialMetadata(data.metadata);
-      return { key: data.key, name: data.name, createdAt: data.createdAt, ...(credentialMetadata ? { metadata: credentialMetadata } : {}) };
+      return { key, ...storageInfo(data.version === 2 ? data.storage : "file", data.fallback === true),
+        ...(data.version === 2 && data.storage === "macos_keychain" ? { id: data.id } : {}), name: data.name, createdAt: data.createdAt, ...(credentialMetadata ? { metadata: credentialMetadata } : {}) };
     } catch (error) {
       if (error instanceof CredentialStoreError) throw error;
       fail("The credential file could not be read. Run the MetaSo connection setup again.", "INVALID_CREDENTIAL");
@@ -288,8 +349,7 @@ export class CredentialStore {
       configured: Boolean(credential),
       ...(credential ? { name: credential.name, ...(credential.metadata ? { metadata: credential.metadata } : {}) } : {}),
       path: this.path,
-      storage: "file",
-      encrypted: false,
+      ...storageInfo(credential?.storage ?? "file", Boolean(credential?.warning)),
     };
   }
 
@@ -310,18 +370,25 @@ export class CredentialStore {
     const temporary = join(this.directory, `.credential-${randomBytes(16).toString("hex")}.tmp`);
     let descriptor;
     let temporaryCreated = false;
+    let previousId, pendingId;
     try {
       const existing = statIfPresent(this.path);
       if (existing) {
         this.assertPrivate(this.path, existing, false);
         if (!replace) fail("A MetaSo credential already exists. Explicit replacement is required.", "CREDENTIAL_EXISTS");
       }
+      if (existing && this.platform === "darwin") {
+        try { previousId = this.read()?.id; }
+        catch (error) { if (!["INVALID_CREDENTIAL", "PROTECTED_KEY_UNAVAILABLE"].includes(error.code)) throw error; }
+      }
       descriptor = openSync(temporary, constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY | (constants.O_NOFOLLOW ?? 0), 0o600);
       temporaryCreated = true;
       if (this.platform === "win32") this.applyWindowsAcl(temporary, false);
       this.assertPrivate(temporary, fstatSync(descriptor), false, false);
       const createdAt = new Date().toISOString();
-      writeFileSync(descriptor, `${JSON.stringify({ version: 1, key, name: name.trim(), createdAt, ...(metadata ? { metadata } : {}) })}\n`, "utf8");
+      const record = this.protect(key);
+      pendingId = record.id;
+      writeFileSync(descriptor, `${JSON.stringify({ ...record, name: name.trim(), createdAt, ...(metadata ? { metadata } : {}) })}\n`, "utf8");
       fsyncSync(descriptor);
       closeSync(descriptor);
       descriptor = undefined;
@@ -331,20 +398,24 @@ export class CredentialStore {
       } else {
         // Hard-link publication is atomic and cannot replace an existing destination.
         linkSync(temporary, this.path);
+        pendingId = undefined;
         unlinkSync(temporary);
         temporaryCreated = false;
       }
+      pendingId = undefined;
+      this.discard(previousId);
       if (this.platform !== "win32") {
         const directoryDescriptor = openSync(this.directory, constants.O_RDONLY);
         try { fsyncSync(directoryDescriptor); } finally { closeSync(directoryDescriptor); }
       }
-      return { configured: true, name: name.trim(), createdAt, ...(metadata ? { metadata } : {}), path: this.path, storage: "file", encrypted: false };
+      return { configured: true, name: name.trim(), createdAt, ...(metadata ? { metadata } : {}), path: this.path, ...storageInfo(record.storage ?? "file", record.fallback) };
     } catch (error) {
       if (error instanceof CredentialStoreError) throw error;
       if (error.code === "EEXIST") fail("A MetaSo credential already exists. Explicit replacement is required.", "CREDENTIAL_EXISTS");
       fail("The credential could not be stored privately.");
     } finally {
       if (descriptor !== undefined) closeSync(descriptor);
+      this.discard(pendingId);
       if (temporaryCreated) {
         try { unlinkSync(temporary); } catch { /* A failed temporary write stays private. */ }
       }

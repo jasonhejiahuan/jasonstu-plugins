@@ -15,7 +15,7 @@ function fixture(t, options = {}) {
   const directory = join(root, "private");
   const nativeRuntime = process.platform === "win32" && process.env.METASO_TEST_POWERSHELL_PATH
     ? { powershellCandidates: [process.env.METASO_TEST_POWERSHELL_PATH] } : {};
-  return { root, directory, store: new CredentialStore({ directory, ...nativeRuntime, ...options }) };
+  return { root, directory, store: new CredentialStore({ directory, environment: { METASO_DISABLE_KEYCHAIN: "true" }, ...nativeRuntime, ...options }) };
 }
 
 test("credential storage paths have explicit, stable precedence", (t) => {
@@ -35,8 +35,9 @@ test("writes private credentials while returning only nonsecret metadata", (t) =
   assert.equal(store.status().configured, false);
   const status = store.write({ key, name: "Codex test" });
   assert.equal(status.configured, true);
-  assert.equal(status.storage, "file");
-  assert.equal(status.encrypted, false);
+  assert.equal(status.storage, process.platform === "win32" ? "windows_dpapi" : "file");
+  assert.equal(status.encrypted, process.platform === "win32");
+  if (status.encrypted) assert.ok(!readFileSync(store.path,"utf8").includes(key));
   assert.equal(JSON.stringify(status).includes(key), false);
   assert.equal(store.read().key, key);
   assert.equal(store.read().name, "Codex test");
@@ -72,7 +73,7 @@ test("concurrent first writes produce one complete credential without clobbering
   store.ensureDirectory();
   const moduleUrl = new URL("../mcp/credentials.mjs", import.meta.url).href;
   const code = `import { CredentialStore } from ${JSON.stringify(moduleUrl)};
-    try { new CredentialStore({directory:process.argv[1], ...(process.env.METASO_TEST_POWERSHELL_PATH ? {powershellCandidates:[process.env.METASO_TEST_POWERSHELL_PATH]} : {})}).write({key:${JSON.stringify(key)},name:process.argv[2]}); process.stdout.write('written'); }
+    try { new CredentialStore({directory:process.argv[1], environment:{METASO_DISABLE_KEYCHAIN:"true"}, ...(process.env.METASO_TEST_POWERSHELL_PATH ? {powershellCandidates:[process.env.METASO_TEST_POWERSHELL_PATH]} : {})}).write({key:${JSON.stringify(key)},name:process.argv[2]}); process.stdout.write('written'); }
     catch(e) { process.stdout.write(e.code); }`;
   const run = (name) => new Promise((resolve, reject) => {
     const child = spawn(process.execPath, ["--input-type=module", "-e", code, directory, name], { stdio: ["ignore", "pipe", "pipe"] });
@@ -106,7 +107,7 @@ test("credential files and directories cannot be symbolic links or multiply link
   mkdirSync(actual, { mode: 0o700 });
   symlinkSync(actual, directory);
   assert.throws(() => store.ensureDirectory(), (error) => error.code === "UNSAFE_CREDENTIAL_STORAGE");
-  const nestedStore = new CredentialStore({ directory: join(directory, "nested") });
+  const nestedStore = new CredentialStore({ environment: { METASO_DISABLE_KEYCHAIN: "true" }, directory: join(directory, "nested") });
   mkdirSync(join(actual, "nested"), { mode: 0o700 });
   assert.throws(() => nestedStore.ensureDirectory(), (error) => error.code === "UNSAFE_CREDENTIAL_STORAGE");
   assert.throws(() => nestedStore.read(), (error) => error.code === "UNSAFE_CREDENTIAL_STORAGE");
@@ -161,6 +162,7 @@ test("Windows applies SID-restricted ACLs before writing any credential bytes", 
     assert.equal(command, "powershell.exe");
     assert.equal(Object.keys(options.env).some((name) => /^PSModulePath$/i.test(name)), false);
     assert.equal(Object.keys(options.env).some((name) => /^METASO_API_KEY$/i.test(name)), false);
+    if (options.input) return {status:0, stdout:options.input === key ? "ciphertext" : key};
     if (!options.env.METASO_ACL_TARGETS) return { status: 0, stdout: "metaso-acl-runtime-v1" };
     assert.equal(options.env.METASO_ACL_SID, "S-1-5-21-111-222-333-1001");
     assert.ok(Array.isArray(JSON.parse(options.env.METASO_ACL_TARGETS)));
@@ -177,7 +179,7 @@ test("Windows applies SID-restricted ACLs before writing any credential bytes", 
   store.write({ key, name: "Windows fixture" });
   const beforeRead = calls.length;
   assert.equal(store.read().key, key);
-  assert.equal(calls.slice(beforeRead).filter(({ command }) => command === "powershell.exe").length, 1);
+  assert.equal(calls.slice(beforeRead).filter(({ command }) => command === "powershell.exe").length, 2);
   assert.deepEqual(calls.filter(({ kind }) => kind).map(({ kind }) => kind), ["directory", "file"]);
 });
 
@@ -365,4 +367,56 @@ test("native Windows creates a private empty directory with verifiable ACLs", { 
     verification: verification ? transportMetadata(verification.result) : null,
     inspection,
   }));
+});
+
+test("Keychain rotation verifies before publication and preserves locked records on read", { skip: process.platform === "win32" }, t => {
+  const items = new Map();
+  let locked = false;
+  const vault = { install() {}, run(op, id, value) {
+    if (op === "add") return items.set(id, value);
+    if (op === "delete") return items.delete(id);
+    if (locked) throw new Error("locked");
+    return items.get(id);
+  } };
+  const { store } = fixture(t, { platform: "darwin", environment: {}, vault });
+  assert.equal(store.write({ key, name: "first" }).storage, "macos_keychain");
+  assert.equal(store.read().key, key);
+  assert.ok(!readFileSync(store.path,"utf8").includes(key));
+  store.write({ key: nextKey, name: "next", replace: true });
+  assert.deepEqual([...items.values()], [nextKey]);
+  locked = true;
+  const before = readFileSync(store.path, "utf8");
+  assert.throws(() => store.read(), { code: "PROTECTED_KEY_UNAVAILABLE" });
+  assert.equal(readFileSync(store.path,"utf8"), before);
+  const fallback = store.write({ key, name: "fallback", replace: true });
+  assert.match(fallback.warning, /plaintext/);
+  assert.equal(store.status().encrypted, false);
+  assert.equal(store.read().key, key);
+  assert.ok(!JSON.stringify(store.status()).includes(key));
+});
+
+test("native DPAPI round trip and tamper rejection", { skip: process.platform !== "win32" }, t => {
+  const { store } = fixture(t);
+  const status = store.write({key, name:"dpapi"});
+  assert.equal(status.storage, "windows_dpapi");
+  const data = JSON.parse(readFileSync(store.path, "utf8"));
+  assert.ok(data.ciphertext && !Object.hasOwn(data, "key"));
+  assert.equal(store.read().key, key);
+  const bytes = Buffer.from(data.ciphertext,"base64");
+  bytes[bytes.length-1] ^= 1;
+  data.ciphertext = bytes.toString("base64");
+  writeFileSync(store.path, JSON.stringify(data));
+  assert.throws(() => store.read(), {code:"PROTECTED_KEY_UNAVAILABLE"});
+});
+
+test("native macOS silent Keychain lifecycle", { skip: process.platform !== "darwin" || !process.env.METASO_TEST_NATIVE_KEYCHAIN }, t => {
+  const { store, directory } = fixture(t, { environment: {} });
+  const saved = store.write({key, name:"temporary"});
+  assert.equal(saved.storage, "macos_keychain");
+  const data = JSON.parse(readFileSync(store.path, "utf8"));
+  try {
+    assert.ok(!Object.hasOwn(data, "key"));
+    assert.equal(new CredentialStore({directory, environment:{}}).read().key, key);
+    assert.equal(store.status().encrypted, true);
+  } finally { store.vault.run("delete", data.id); }
 });

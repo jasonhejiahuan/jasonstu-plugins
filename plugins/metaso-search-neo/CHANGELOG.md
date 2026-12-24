@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0 — 2026-12-24
+
+- Use a noninteractive login Keychain helper for new macOS credentials with a visible private plaintext fallback on save failure. Stop automatically calling the interactive legacy CLI.
+- Protect new Windows credentials with current-user DPAPI and keep the existing private ACL checks. Preserve legacy records until explicit replacement.
+
 ## 0.3.4 — 2026-12-24
 
 - Show the last locally recorded successful search for the active key and endpoint in auth status and capabilities. Explain the unverified inactivity hypothesis before troubleshooting 3000.
