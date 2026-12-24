@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { basename, extname, join, resolve } from "node:path";
 import { loadMetaSoCredentialFromKeychain } from "./metaso-keychain.mjs";
@@ -21,6 +21,7 @@ const CHAT_MODELS = new Set(["fast", "fast_thinking", "ds-r1"]);
 const recovery3000 = Object.freeze({
   instruction: "Once per task across all MetaSo tools, including parallel calls. Never restart this sequence on a probe or resumed call. Respect user limits and credit budgets.",
   notify: "First show a bold chat update in the user's language, e.g. **MetaSo returned 3000 (insufficient balance). I’ll run a small check and recheck in 30 seconds.** The cause is unconfirmed.",
+  context: "Before probing, read metaso_auth_status.lastSuccessfulSearch. An inactive key might have stale quota state, but this is unverified. A timestamp cannot prove inactivity or diagnose balance.",
   probe: "Call metaso_search once with the arguments below via the same plugin and key. This REST check can cost credits. Ignore the results as research evidence.",
   arguments: Object.freeze({ q: "MetaSo", scope: "webpage", size: 10, includeSummary: false, includeRawContent: false, conciseSnippet: false }),
   waitSeconds: 30,
@@ -449,6 +450,7 @@ export class MetasoClient {
     this.environment = environment;
     this.dynamicCredentials = !Object.hasOwn(options, "apiKey") && !environment.METASO_API_KEY;
     this.keychainLoader = options.keychainLoader ?? loadMetaSoCredentialFromKeychain;
+    this.searchActivity = options.searchActivity;
     this.credentialStore = options.credentialStore;
     if (Object.hasOwn(options, "apiKey")) {
       this.apiKey = options.apiKey ?? "";
@@ -541,6 +543,16 @@ export class MetasoClient {
     };
   }
 
+  activityId(apiKey) {
+    return createHash("sha256").update(this.baseUrl).update("\0").update(apiKey).digest("hex");
+  }
+
+  async lastSuccessfulSearch() {
+    this.refreshCredentials();
+    if (!this.apiKey || !this.searchActivity) return null;
+    return this.searchActivity.lastSuccessfulSearch(this.activityId(this.apiKey));
+  }
+
   requireApiKey() {
     this.refreshCredentials();
     if (this.credentialError) {
@@ -613,6 +625,10 @@ export class MetasoClient {
           });
         }
 
+        if (this.searchActivity && path === "/api/v1/search" &&
+            ["webpages", "documents", "scholars", "images", "videos", "podcasts"].some(field => Array.isArray(parsed?.[field]))) {
+          await this.searchActivity.recordSearch(this.activityId(apiKey));
+        }
         return {
           data: parsed ?? text,
           text,

@@ -34,7 +34,7 @@ const TOOLS = [
   },
   {
     name: "metaso_auth_status",
-    description: "Read local MetaSo connection progress and credential metadata, including captured account username, masked phone, email and account type when available. Account total and daily quotas are shared across its API Keys; independent per-Key limits are not supported. Never returns Key values and makes no billable API call. configured means locally stored, not an online validity check.",
+    description: "Read lastSuccessfulSearch (UTC or null for the active key), local MetaSo connection progress and credential metadata, including captured account username, masked phone, email and account type when available. Account total and daily quotas are shared across its API Keys; independent per-Key limits are not supported. Never returns Key values and makes no billable API call. configured means locally stored, not an online validity check.",
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
@@ -491,13 +491,17 @@ export async function callTool(name, args, context) {
         return toolResult(name, context.auth.start(args));
       }
       if (name === "metaso_auth_cancel") return toolResult(name, await context.auth.cancel());
-      return toolResult(name, context.auth.status());
+      return toolResult(name, {
+        ...context.auth.status(),
+        lastSuccessfulSearch: await client.lastSuccessfulSearch?.() ?? null,
+      });
     }
 
     if (name === "metaso_capabilities") {
       const current = await settings.read();
       return toolResult(name, {
         ...client.capabilities(),
+        lastSuccessfulSearch: await client.lastSuccessfulSearch?.() ?? null,
         researchFrontier: {
           name: FRONTIER_NAME,
           enabled: current.researchFrontier,

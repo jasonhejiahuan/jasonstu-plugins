@@ -10,7 +10,7 @@ import { AuthManager } from "./auth.mjs";
 
 const SERVER_INFO = {
   name: "metaso-search-neo",
-  version: "0.3.3",
+  version: "0.3.4",
 };
 const SUPPORTED_PROTOCOLS = new Set(["2025-06-18", "2025-03-26", "2024-11-05"]);
 
@@ -31,9 +31,10 @@ function jsonRpcError(id, code, message, data) {
 }
 
 export function createContext(options = {}) {
+  const settings = options.settings ?? new PluginSettings(options.settingsOptions);
   return {
-    client: options.client ?? new MetasoClient(options.clientOptions),
-    settings: options.settings ?? new PluginSettings(options.settingsOptions),
+    client: options.client ?? new MetasoClient({ ...options.clientOptions, searchActivity: settings }),
+    settings,
     auth: options.auth ?? new AuthManager({ environment: options.clientOptions?.environment, ...options.authOptions }),
   };
 }

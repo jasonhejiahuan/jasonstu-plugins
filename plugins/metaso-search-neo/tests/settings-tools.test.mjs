@@ -297,3 +297,40 @@ test("explicit quick depth overrides Research Frontier deep defaults", async () 
     await rm(fixture.directory, { recursive: true, force: true });
   }
 });
+
+test("search activity persists across contexts per key without storing queries or overwriting on error", async t => {
+  const { createContext } = await import("../mcp/server.mjs");
+  const { directory, settings } = await temporarySettings();
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  let body = { webpages: [] };
+  const context = (apiKey, baseUrl) => createContext({
+    settingsOptions: { path: settings.path },
+    auth: { status: () => ({}) },
+    clientOptions: { apiKey, baseUrl, fetchImpl: async () => Response.json(body) },
+  });
+  const status = async ctx => (await callTool("metaso_auth_status", {}, ctx)).structuredContent.lastSuccessfulSearch;
+  const first = context("first-key");
+  assert.equal(await status(first), null);
+  await first.client.search({ q: "private query" });
+  const date = await status(context("first-key"));
+  assert.equal(new Date(date).toISOString(), date);
+  assert.equal((await callTool("metaso_capabilities", {}, first)).structuredContent.lastSuccessfulSearch, date);
+  assert.equal(await status(context("second-key")), null);
+  assert.equal(await status(context("first-key", "https://example.org")), null);
+  body = { errCode: 3000, errMsg: "余额不足" };
+  await assert.rejects(first.client.search({ q: "failed" }));
+  assert.equal(await status(first), date);
+  const dir = join(directory, "search-activity");
+  const files = await readdir(dir);
+  assert.equal(files.length, 1);
+  assert.match(files[0], /^[a-f0-9]{64}\.txt$/);
+  const path = join(dir, files[0]);
+  assert.equal(await readFile(path, "utf8"), date);
+  await writeFile(path, "bad record");
+  assert.equal(await status(first), null);
+  await rm(dir, { recursive: true });
+  await writeFile(dir, "blocked");
+  body = { webpages: [{ title: "ok" }] };
+  assert.deepEqual(await first.client.search({ q: "valid" }), body);
+  assert.equal(await status(first), null);
+});

@@ -1,6 +1,7 @@
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 
 function defaults() {
   return {
@@ -54,6 +55,30 @@ export class PluginSettings {
     this._recoveryQueue = Promise.resolve();
     this._fallbackNoticeShown = false;
     this.warning = null;
+  }
+
+  // Separate atomic files keep search activity independent of settings and catalog saves.
+  async recordSearch(id) {
+    const directory = join(dirname(this.path), "search-activity");
+    const temporary = join(directory, randomUUID() + ".tmp");
+    try {
+      await mkdir(directory, { recursive: true, mode: 0o700 });
+      await writeFile(temporary, new Date().toISOString(), { flag: "wx", mode: 0o600 });
+      await rename(temporary, join(directory, id + ".txt"));
+    } catch {
+      // An unwritable state directory must never turn a paid success into a retry.
+      await unlink(temporary).catch(() => {});
+    }
+  }
+
+  async lastSuccessfulSearch(id) {
+    if (!id) return null;
+    try {
+      const value = await readFile(join(dirname(this.path), "search-activity", id + ".txt"), "utf8");
+      return new Date(value).toISOString() === value ? value : null;
+    } catch {
+      return null;
+    }
   }
 
   async recoverMalformedState() {

@@ -1,6 +1,6 @@
 {
   "name": "metaso-search-neo",
-  "version": "0.3.3+codex.202612240002",
+  "version": "0.3.4+codex.202612240003",
   "description": "MetaSo search, Reader, cited answers, bounded deep research, and topic knowledge-base tools for Codex.",
   "author": {
     "name": "JASON Studio"

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.4 — 2026-12-24
+
+- Show the last locally recorded successful search for the active key and endpoint in auth status and capabilities. Explain the unverified inactivity hypothesis before troubleshooting 3000.
+
 ## 0.3.3 — 2026-12-24
 
 - Add MetaSo Search Test for a single low-credit search through MCP. Give MetaSo Auth an explicit display name in the skill picker.
