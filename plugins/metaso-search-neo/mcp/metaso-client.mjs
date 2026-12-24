@@ -17,6 +17,18 @@ const SEARCH_SCOPES = new Set([
 ]);
 const CHAT_MODELS = new Set(["fast", "fast_thinking", "ds-r1"]);
 
+// Agent guidance only. Never sleep, replay operations or change credentials here.
+const recovery3000 = Object.freeze({
+  instruction: "Once per task across all MetaSo tools, including parallel calls. Never restart this sequence on a probe or resumed call. Respect user limits and credit budgets.",
+  notify: "First show a bold chat update in the user's language, e.g. **MetaSo returned 3000 (insufficient balance). I’ll run a small check and recheck in 30 seconds.** The cause is unconfirmed.",
+  probe: "Call metaso_search once with the arguments below via the same plugin and key. This REST check can cost credits. Ignore the results as research evidence.",
+  arguments: Object.freeze({ q: "MetaSo", scope: "webpage", size: 10, includeSummary: false, includeRawContent: false, conciseSnippet: false }),
+  waitSeconds: 30,
+  recheck: "After the probe, wait 30 seconds or work on independent assigned tasks for that long. Run the same check once more. Local auth status cannot verify recovery.",
+  success: "Report recovery and continue from saved progress. Retry only the failed safe read once. Verify remote state before continuing any write or job. Never replay mutations or restart a batch automatically.",
+  failure: "If the recheck fails or 3000 recurs, stop MetaSo calls, report the actual error prominently and ask whether to try reconnecting via metaso-auth. Never change credentials without approval.",
+});
+
 export class MetasoError extends Error {
   constructor(message, options = {}) {
     super(message);
@@ -36,6 +48,8 @@ export class MetasoError extends Error {
       message: redactSecrets(this.message),
       retryable: this.retryable,
       details: sanitizeDetails(this.details),
+      ...((this.channel === "business" || this.channel === "http") &&
+        (this.code === 3000 || this.code === "3000") ? { recovery: recovery3000 } : {}),
     };
   }
 }

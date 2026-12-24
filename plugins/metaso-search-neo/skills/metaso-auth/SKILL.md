@@ -18,3 +18,9 @@ Never request a Key, password, login code, cookie, or browser storage dump in ch
 For command-line/manual fallback and storage details, read [connection setup](../../docs/auth.md).
 
 Account display metadata, when captured after browser setup, is available through `metaso_auth_status` under `credential.metadata`. Use it to describe which account a credential belongs to; missing metadata does not mean the Key is invalid. Never treat a display name or masked phone as a unique account ID. Account total and daily Token quotas are shared across all Keys of the same user; do not offer independent per-Key limits. Headless profile enrichment only reads the four allowlisted account-page rows and transfers browser session state in memory; never expose or persist that session state.
+
+## MetaSo error 3000
+
+On API error `3000` (including partial failures), follow `error.recovery` once per task across all tools. **Tell the user prominently before checking.** The reported balance error alone cannot establish the cause. With the same key, call `metaso_search` with `{"q":"MetaSo","scope":"webpage","size":10,"includeSummary":false,"includeRawContent":false,"conciseSnippet":false}`. Wait 30 seconds or spend that time on other assigned work, then repeat that check once. Both calls can consume credits. Respect explicit limits. Never restart recovery on a diagnostic call.
+
+If the second check succeeds, tell the user and resume pending safe reads once. Preserve progress and never blindly replay writes or jobs. If the check fails or 3000 returns, stop MetaSo calls, report the error in bold and ask whether to try reconnecting with `metaso-auth`. Do not change credentials without approval. Local auth status cannot confirm recovery.

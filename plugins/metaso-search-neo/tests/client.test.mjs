@@ -348,3 +348,42 @@ test("secret redaction removes bearer tokens and MetaSo keys", () => {
   assert.equal(output.includes("abc.def"), false);
   assert.equal(output.includes(fakeMetaSoKey), false);
 });
+
+test("3000 guides the agent once without silently retrying or losing the API response", async () => {
+  const { callTool } = await import("../mcp/tools.mjs");
+  for (const [code, status] of [[3000, 200], ["3000", 200], [3000, 403]]) {
+    const requests = [];
+    const details = { errCode: code, errMsg: "余额不足" };
+    const client = new MetasoClient({
+      apiKey: "test-only",
+      fetchImpl: async (url, init) => {
+        requests.push(JSON.parse(init.body));
+        return response(details, { status });
+      },
+    });
+    const context = { client, settings: { read: async () => ({ researchFrontier: true }) } };
+    const result = await callTool("metaso_search", { q: "original" }, context);
+    assert.equal(requests.length, 1);
+    assert.equal(result.isError, true);
+    assert.deepEqual(JSON.parse(result.content[0].text), result.structuredContent);
+    const { error } = result.structuredContent;
+    assert.deepEqual(error.details, details);
+    assert.equal(error.retryable, false);
+    assert.equal(error.recovery.waitSeconds, 30);
+    assert.match(error.recovery.notify, /\*\*.*3000.*\*\*/);
+    assert.match(error.recovery.failure, /ask.*metaso-auth/);
+    assert.match(error.recovery.success, /Never replay/);
+    await callTool("metaso_search", error.recovery.arguments, context);
+    assert.equal(requests.length, 2);
+    assert.deepEqual(requests[1], {
+      q: "MetaSo", scope: "webpage", size: 10,
+      includeSummary: false, includeRawContent: false, conciseSnippet: false,
+    });
+  }
+});
+
+test("unrelated errors do not prompt recovery", () => {
+  for (const [channel, code] of [["business", 2005], ["http", 401], ["validation", 3000]]) {
+    assert.equal(new MetasoError("3000", { channel, code }).toJSON().recovery, undefined);
+  }
+});

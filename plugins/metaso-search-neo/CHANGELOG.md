@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2 — 2026-12-24
+
+- Guide the assistant through one visible recovery attempt for API error 3000. Two minimal searches 30 seconds apart can consume credits. Resume safe reads on recovery or ask before reconnecting. The MCP server makes no additional calls on its own.
+
 ## 0.3.1 — 2026-09-29
 
 - After browser connection, read the MetaSo account page in a separate headless browser and save the displayed username, masked phone, email, and account type with the local credential.

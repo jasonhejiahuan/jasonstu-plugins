@@ -52,11 +52,12 @@ MetaSo often returns HTTP 200 for business errors. The MCP client rejects nonzer
 | 2005 | Invalid public API key |
 | 401 | Invalid Open API authentication |
 | 400 / 1000 | Invalid parameters |
+| 3000 | Reported insufficient balance. Follow the bounded [recovery procedure](../SKILL.md#metaso-error-3000) once, even when automatic retries are disabled. |
 | 4000 | Reader data not found |
 | 404 | Topic/file deleted or inaccessible |
 | 500 / 5000 | Server or internal error |
 
-Unknown codes must be preserved. Retry only network failures, 429, transport 5xx, or an explicitly retryable error. Do not retry authentication, validation, or not-found errors.
+Unknown codes must be preserved. Outside the 3000 procedure, retry only network failures, 429, transport 5xx, or an explicitly retryable error. Do not retry authentication, validation, or not-found errors.
 
 Tool arguments are validated against the advertised JSON Schemas inside the MCP server. Extra fields, ambiguous answer inputs, duplicate destructive IDs, and mixed bookshelf file/URL modes are rejected before an API call.
 
