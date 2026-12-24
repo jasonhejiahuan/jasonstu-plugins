@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0 — 2026-12-24
+
+- Add offline `metaso_help` with a bundled operating guide and eight selectable chapters.
+- Document the optional oMLX loading convention and manual prompt. Codex retains native Skills.
+- Clarify pagination, session ownership, research depth, cost limits and upload identifiers.
+
 ## 0.5.1 — 2026-12-24
 
 - Advertise integer pages and reject mixed count/page requests with a correction before dispatch. Preserve legacy string pages.

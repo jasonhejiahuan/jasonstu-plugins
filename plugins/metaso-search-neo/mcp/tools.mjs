@@ -4,6 +4,7 @@ import { MetasoClient, MetasoError } from "./metaso-client.mjs";
 import { runDeepResearch } from "./deep-research.mjs";
 import { FRONTIER_NAME, FRONTIER_RESOURCE_POLICY } from "./settings.mjs";
 import { validateToolArguments } from "./schema.mjs";
+import { helpTool, readHelp } from "./help.mjs";
 import { basename } from "node:path";
 
 const SEARCH_SCOPE_SCHEMA = {
@@ -19,6 +20,7 @@ const MODEL_SCHEMA = {
 };
 
 const TOOLS = [
+  helpTool,
   {
     name: "metaso_auth_start",
     description: "Only on user request: open browser login, create or import a named key. Never pass secrets. Poll metaso_auth_status.",
@@ -63,13 +65,13 @@ const TOOLS = [
   },
   {
     name: "metaso_capabilities",
-    description: "Local tool capabilities, scopes, models, credential source and Frontier settings.",
+    description: "Local scopes, models, credential source and Frontier settings. Does not check remote entitlements.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
   {
     name: "metaso_research_frontier",
     description:
-      `Persistent ${FRONTIER_NAME}. Off by default. Enable only on request. Expands later searches and removes default deep research limits.`,
+      `Persistent ${FRONTIER_NAME}. Off by default. Enable only on request. Defaults to size 100 and uncapped deep research. Explicit limits win.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -95,7 +97,7 @@ const TOOLS = [
   },
   {
     name: "metaso_search",
-    description: "v1 sources. Only q required. Count: size=30. Pagination: page=2. Never combine. Basic web observed 3 credits. Raw adds context and may cost more.",
+    description: "v1 sources. Only q required. Optional size OR page. Both together rejected before billing. Basic web observed 3 credits. Raw can cost extra.",
     inputSchema: {
       type: "object",
       required: ["q"],
@@ -103,7 +105,7 @@ const TOOLS = [
         q: { type: "string", minLength: 1, description: "Keywords." },
         scope: SEARCH_SCOPE_SCHEMA,
         size: { type: "integer", enum: [10, 20, 30, 40, 50, 100], description: "Target count without pagination. May return fewer." },
-        page: { type: "integer", minimum: 1, maximum: 10, description: "Page number, up to 10 hits per page. Omit size." },
+        page: { type: "integer", minimum: 1, maximum: 10, description: "Up to 10 hits per page. Omit size. Keep q, scope and filters. Deduplicate after switching modes." },
         includeSummary: { type: "boolean", description: "Enhance recall using webpage summaries." },
         includeRawContent: { type: "boolean", description: "Fetch full source text; webpage only." },
         conciseSnippet: { type: "boolean", description: "Return about three sentences of original matching text." },
@@ -126,7 +128,7 @@ const TOOLS = [
   },
   {
     name: "metaso_answer",
-    description: "v1 cited answer. Send question OR messages with client history. Choose model here. For raw sources use search.",
+    description: "v1 cited answer with model choice. Send question OR messages including history and latest turn. No session_id.",
     inputSchema: {
       type: "object",
       properties: {
@@ -163,7 +165,7 @@ const TOOLS = [
       properties: {
         question: { type: "string", minLength: 1 },
         language: { type: "string", default: "zh" },
-        session_id: { type: ["string", "null"] },
+        session_id: { type: ["string", "null"], description: "For follow-ups copy this tool’s sessionId exactly." },
         stream: { type: "boolean", default: false },
         enable_mix: { type: "boolean" },
         new_engine: { type: "boolean" },
@@ -174,16 +176,16 @@ const TOOLS = [
   },
   {
     name: "metaso_deep_research",
-    description: "Multi-round v1 search + Reader + Answer report. Large context. Costs accumulate. Limit rounds and reads or use individual calls for strict budgets.",
+    description: "Multi-round v1 search + Reader + Answer report. Large output. Counts do not cap credits. Prefer individual calls for strict budgets.",
     inputSchema: {
       type: "object",
       required: ["question"],
       properties: {
         question: { type: "string", minLength: 1 },
-        depth: { type: "string", enum: ["quick", "standard", "deep"] },
+        depth: { type: "string", enum: ["quick", "standard", "deep"], description: "Default rounds 1/2/3 respectively. Only deep adds draft and critique. max_iterations overrides rounds." },
         language: { type: "string", default: "zh" },
         scopes: { type: "array", minItems: 1, uniqueItems: true, items: SEARCH_SCOPE_SCHEMA },
-        model: { ...MODEL_SCHEMA, description: "Synthesis only. Planning, critique and repair use fast." },
+        model: { ...MODEL_SCHEMA, description: "Draft and final synthesis. Planning, critique and repair use fast." },
         max_iterations: { type: ["integer", "null"], minimum: 1, description: "Round limit. null uncaps rounds." },
         queries_per_round: { type: "integer", minimum: 1, description: "Max planned searches per round." },
         max_sources: { type: ["integer", "null"], minimum: 5, description: "Source limit. null uncaps sources." },
@@ -217,7 +219,7 @@ const TOOLS = [
       type: "object",
       required: ["dir_root_id", "file_path"],
       properties: {
-        dir_root_id: { type: "string", minLength: 1 },
+        dir_root_id: { type: "string", minLength: 1, description: "Use topic_create.dirRootId, never topic id." },
         file_path: { type: "string", minLength: 1 },
         wait_until_ready: { type: "boolean", default: false },
         timeout_seconds: { type: "integer", minimum: 1, maximum: 900, default: 180 },
@@ -232,7 +234,7 @@ const TOOLS = [
       type: "object",
       required: ["dir_root_id", "directory_path"],
       properties: {
-        dir_root_id: { type: "string", minLength: 1 },
+        dir_root_id: { type: "string", minLength: 1, description: "Use topic_create.dirRootId, never topic id." },
         directory_path: { type: "string", minLength: 1 },
         extensions: { type: "array", items: { type: "string" }, uniqueItems: true },
         include_hidden: { type: "boolean", default: false },
@@ -281,9 +283,9 @@ const TOOLS = [
       type: "object",
       required: ["topic_id", "question"],
       properties: {
-        topic_id: { type: "string", minLength: 1 },
+        topic_id: { type: "string", minLength: 1, description: "Use topic_create.id." },
         question: { type: "string", minLength: 1 },
-        session_id: { type: ["string", "null"] },
+        session_id: { type: ["string", "null"], description: "For follow-ups copy this tool’s sessionId exactly." },
         language: { type: "string", default: "zh" },
         stream: { type: "boolean", default: false },
         need_highlight: { type: "boolean", default: true },
@@ -493,6 +495,7 @@ export async function callTool(name, args, context) {
     }
     validateToolArguments(tool, args ?? {});
 
+    if (name === "metaso_help") return await readHelp(args?.section);
     if (name === "metaso_balance") return toolResult(name, await checkBalance(client));
     if (name === "metaso_usage") return toolResult(name, await accountUsage(client, args ?? {}));
 

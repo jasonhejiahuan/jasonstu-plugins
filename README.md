@@ -7,6 +7,10 @@ This repository is a Codex plugin marketplace maintained by JASON Studio.
 | [MetaSo Search Neo](plugins/metaso-search-neo/README.md) | Search, webpage reading, cited answers, deep research and topic knowledge bases with a local MCP server. |
 | [PPQ Practice Lab Question Curation](plugins/ppq-question-curation/README.md) | Collect and verify past-paper questions, rank study tables and prepare PPQ banks without losing metadata. A portable skill with local validation tools and the PPQ Practice Lab logo. |
 
+## Plugin help for oMLX
+
+See the [plugin help convention](docs/plugin-help.md) and [optional system prompt](docs/omlx-plugin-prompt.txt). Codex uses native Skills by default.
+
 ## Install from GitHub
 
 Use Codex CLI to add this repository as a marketplace, then install the plugin:
