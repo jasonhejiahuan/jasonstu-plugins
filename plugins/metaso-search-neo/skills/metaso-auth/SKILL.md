@@ -19,6 +19,8 @@ For command-line/manual fallback and storage details, read [connection setup](..
 
 Account display metadata, when captured after browser setup, is available through `metaso_auth_status` under `credential.metadata`. Use it to describe which account a credential belongs to; missing metadata does not mean the Key is invalid. Never treat a display name or masked phone as a unique account ID. Account total and daily Token quotas are shared across all Keys of the same user; do not offer independent per-Key limits. Headless profile enrichment only reads the four allowlisted account-page rows and transfers browser session state in memory; never expose or persist that session state.
 
+Report the saved credential storage and any warning after setup. If credential.warning indicates plaintext fallback, tell the user prominently. A locked protected record must be preserved until explicit replacement. Never request a Mac password or PIN.
+
 When reporting status, show `lastSuccessfulSearch` with its time zone, or say no local success is recorded. This field does not verify current access.
 
 ## MetaSo error 3000

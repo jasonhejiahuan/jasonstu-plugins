@@ -59,7 +59,7 @@ Linux 和更多说明见 [手动导入](docs/auth.md#manual-import)。完成后�
 
 ## 3. 保存位置与首次验证
 
-默认文件是 `~/.codex/state/metaso-search-neo/credentials/credential.json`；实际路径会出现在连接状态中。它是受当前用户文件权限保护的**明文文件**，不是加密保险库。请不要把该目录放入 Git、插件安装目录或共享/同步文件夹。路径覆盖规则见 [认证说明](docs/auth.md#credential-storage)。
+默认凭据文件为 `~/.codex/state/metaso-search-neo/credentials/credential.json`。macOS 新连接优先使用免弹窗的钥匙串，需要安装 Xcode 或命令行工具。如果编译或保存验证失败，将回退到受权限保护的**明文文件**并提示。Windows 使用当前用户 DPAPI 加密和文件权限控制。其他系统使用受权限保护的明文文件。详见[认证说明](docs/auth.md#credential-storage)。
 
 保存成功后，运行中的 MCP 会在下一次调用读取新 Key，无需因为更换这个文件而重启。环境变量 `METASO_API_KEY` 的优先级更高；如果状态提示环境变量覆盖文件，请检查 MCP 的环境配置。
 
@@ -71,7 +71,7 @@ Linux 和更多说明见 [手动导入](docs/auth.md#manual-import)。完成后�
 
 ## 4. 原有配置与问题处理
 
-已经使用 `METASO_API_KEY` 或 macOS 钥匙串的用户可以继续使用。读取顺序为环境变量 → 插件凭据文件 → 已选择的旧版钥匙串凭据。新连接不会删除或自动迁移钥匙串内容。macOS 的 `./scripts/import-metaso-key.command` 仍是可选的旧版方式。
+环境变量 `METASO_API_KEY` 优先于本地凭据。旧明文文件不会自动迁移。MCP 不再自动调用旧版钥匙串命令。更新所有客户端后，可按原名称重新导入密钥。
 
 - **缺少 Key**：重新运行连接或导入，检查 `metaso_auth_status`。
 - **401 / 2005**：MetaSo 拒绝了当前 Key；检查是否撤销、是否复制完整，以及环境变量是否覆盖新文件。

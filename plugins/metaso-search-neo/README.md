@@ -21,7 +21,7 @@ Version 0.3.1 optionally captures account display metadata after browser connect
 - Bookshelf import from local files or public URLs.
 - A plugin-local resource catalog that preserves IDs for topics and files created through this plugin.
 - Plugin-global **Research Frontier** mode, disabled by default.
-- Local browser setup with `metaso_auth_start`, `metaso_auth_status`, and `metaso_auth_cancel`; the Key stays in the local process and private credential file.
+- Local browser setup with `metaso_auth_start`, `metaso_auth_status`, and `metaso_auth_cancel`. Check `credential.storage`, `encrypted` and any warning after setup.
 
 Version 0.3.0 adds cross-platform credential-file storage and an optional browser workflow for creating or importing a named API Key. Live login, direct website-API creation, private-file storage and a subsequent search were verified on macOS; see [authentication details and verification limits](docs/auth.md).
 
@@ -35,9 +35,9 @@ From the plugin directory, the equivalent CLI is `node scripts/auth.mjs`; use `-
 
 First browser setup requires npm and installs pinned `playwright@1.63.0` under the credential directory's `browser-runtime/1.63.0`. It tries installed Chrome/Edge before downloading Chromium to Playwright's normal OS cache. Browser setup needs a graphical desktop; normal API use does not need Playwright. [Playwright browser documentation](https://playwright.dev/docs/browsers)
 
-The Key is stored in `credential.json` under `METASO_CREDENTIALS_DIR`, else explicitly provided `PLUGIN_DATA/credentials`, else `CODEX_HOME/state/metaso-search-neo/credentials` (default `~/.codex/state/metaso-search-neo/credentials`). Overrides must be absolute paths. The file is **plaintext, not encrypted**: POSIX permissions are restricted to the current user (`0700` directory, `0600` file); Windows uses a current-user ACL and stops if it cannot enforce it. Do not place this directory in a repository, plugin cache, or shared/synced folder.
+New macOS connections try the login Keychain without authentication dialogs. **If the helper cannot build or Keychain cannot save and verify a new key, setup falls back to a private plaintext file and returns a warning.** Install Xcode Command Line Tools before setup to use Keychain. Windows uses current-user DPAPI plus private ACLs. Other systems use a private plaintext file. See [credential storage](docs/auth.md#credential-storage) for requirements and limitations.
 
-Credential priority is explicit client key → `METASO_API_KEY` → plugin credential file → selected legacy macOS Keychain credential. File setup does not delete or migrate Keychain items; existing users can keep their current configuration. File-backed and fallback clients reload credentials on the next capability/API call, so a successful local connection needs no MCP restart. An explicit environment Key continues to override the file.
+An explicit client key takes priority over `METASO_API_KEY`, followed by the local credential record. Existing plaintext records remain readable until explicitly replaced. Reimport an existing key by name to change storage. The MCP no longer calls the legacy interactive Keychain CLI. Keep credentials outside repositories, plugin caches and synced folders.
 
 This local setup is not native OAuth, a Codex-managed secret vault, or an automatic install hook. `ON_INSTALL` is marketplace authentication timing metadata and does not invoke this helper. Official `PLUGIN_DATA` injection is documented for plugin hooks, so bundled stdio MCP must not assume it is present. See the [OpenAI package contract](https://developers.openai.com/plugins/build/plugins#bundled-mcp-servers-and-lifecycle-hooks), [OAuth authentication contract](https://developers.openai.com/plugins/build/auth), and [local configuration guidance](https://developers.openai.com/plugins/guides/submit-claude-plugin#replace-claude-userconfig).
 
@@ -54,10 +54,10 @@ Optional environment variables:
 | `METASO_CREDENTIALS_DIR` | See precedence above | Override private credential-file directory; must be absolute |
 | `PLUGIN_DATA` | Not assumed for stdio MCP | If explicitly provided, use its `credentials` subdirectory |
 | `METASO_KEY_PROFILE_DIR` | Plugin state directory | Override non-secret Keychain profile metadata location; must be absolute |
-| `METASO_DISABLE_KEYCHAIN` | `false` | Disable the macOS Keychain fallback when set to `true` |
+| `METASO_DISABLE_KEYCHAIN` | `false` | On macOS, prevent Keychain reads and use warned plaintext storage for new saves |
 | `METASO_ALLOW_PRIVATE_URLS` | `false` | Test-only escape hatch for private Reader URLs |
 
-The plugin never reads another MCP server's process environment. Explicit `METASO_API_KEY` configuration remains available for standalone MCP and CI use. The optional legacy macOS importer is still `./scripts/import-metaso-key.command`; its `--list`, `--use NAME`, and `--status` commands manage existing named Keychain profiles.
+The legacy importer manages older profiles separately. Reimport by name through MetaSo Auth to use a legacy account in the MCP.
 
 ## Research Frontier
 

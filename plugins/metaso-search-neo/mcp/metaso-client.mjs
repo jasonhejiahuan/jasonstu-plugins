@@ -1,7 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { basename, extname, join, resolve } from "node:path";
-import { loadMetaSoCredentialFromKeychain } from "./metaso-keychain.mjs";
 import { CredentialStore } from "./credentials.mjs";
 
 const DEFAULT_BASE_URL = "https://metaso.cn";
@@ -449,7 +448,7 @@ export class MetasoClient {
     const environment = options.environment ?? process.env;
     this.environment = environment;
     this.dynamicCredentials = !Object.hasOwn(options, "apiKey") && !environment.METASO_API_KEY;
-    this.keychainLoader = options.keychainLoader ?? loadMetaSoCredentialFromKeychain;
+    this.keychainLoader = options.keychainLoader ?? (() => null); // No interactive legacy security CLI in the MCP.
     this.searchActivity = options.searchActivity;
     this.credentialStore = options.credentialStore;
     if (Object.hasOwn(options, "apiKey")) {
@@ -486,12 +485,13 @@ export class MetasoClient {
         configured: Boolean(credential),
         ...(credential ? { name: credential.name } : {}),
         path: this.credentialStore.path,
-        storage: "file",
-        encrypted: false,
+        storage: credential?.storage ?? "file",
+        encrypted: Boolean(credential?.encrypted),
+        ...(credential?.warning ? { warning: credential.warning } : {}),
       };
       if (credential) {
         this.apiKey = credential.key;
-        this.credentialSource = "plugin_file";
+        this.credentialSource = credential.encrypted ? credential.storage : "plugin_file";
         return;
       }
       const loadedCredential = this.keychainLoader({ environment: this.environment });

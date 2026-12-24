@@ -11,7 +11,7 @@ const key = `mk-${"a".repeat(32)}`;
 function fixture(t, extra = {}) {
   const directory = mkdtempSync(join(tmpdir(), "metaso-auth-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
-  const store = new CredentialStore({ directory: join(directory, "private") });
+  const store = new CredentialStore({ environment: { METASO_DISABLE_KEYCHAIN: "true" }, directory: join(directory, "private") });
   let closed = 0;
   const browser = { newContext: async () => ({ newPage: async () => ({}) }), close: async () => { closed++; } };
   const auth = new AuthManager({ store, environment: {}, prepare: async () => browser, provision: async () => ({ key, name: "Auth test" }), ...extra });

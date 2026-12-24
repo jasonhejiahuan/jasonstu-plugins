@@ -387,3 +387,18 @@ test("unrelated errors do not prompt recovery", () => {
     assert.equal(new MetasoError("3000", { channel, code }).toJSON().recovery, undefined);
   }
 });
+
+test("capabilities distinguish protected credentials from the plaintext fallback without exposing keys", () => {
+  for (const storage of ["macos_keychain", "windows_dpapi", "file"]) {
+    const secret = "mk-" + "z".repeat(32);
+    const encrypted = storage !== "file";
+    const client = new MetasoClient({ environment: {}, credentialStore: {
+      read: () => ({ storage, key: secret, encrypted, warning: encrypted ? undefined : "plaintext" }),
+    } });
+    const result = client.capabilities();
+    assert.equal(result.credentialStorage.storage, storage);
+    assert.equal(result.credentialStorage.encrypted, encrypted);
+    assert.equal(result.credentialStorage.warning, encrypted ? undefined : "plaintext");
+    assert.ok(!JSON.stringify(result).includes(secret));
+  }
+});

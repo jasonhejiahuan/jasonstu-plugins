@@ -23,7 +23,7 @@ test("profile extraction allowlists labels, rejects secrets and conflicting dupl
 test("metadata survives storage, status omits Key, legacy files and replacement remain supported", t => {
   const root = mkdtempSync(join(tmpdir(), "metaso-profile-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const store = new CredentialStore({ directory: join(root, "private") });
+  const store = new CredentialStore({ environment: { METASO_DISABLE_KEYCHAIN: "true" }, directory: join(root, "private") });
   const key = `mk-${"a".repeat(32)}`;
   store.write({ key, name: "Profile", metadata });
   assert.deepEqual(store.read().metadata, metadata);
