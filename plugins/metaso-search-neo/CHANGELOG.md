@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.3 — 2026-12-24
+
+- Add MetaSo Search Test for a single low-credit search through MCP. Give MetaSo Auth an explicit display name in the skill picker.
+
 ## 0.3.2 — 2026-12-24
 
 - Guide the assistant through one visible recovery attempt for API error 3000. Two minimal searches 30 seconds apart can consume credits. Resume safe reads on recovery or ask before reconnecting. The MCP server makes no additional calls on its own.

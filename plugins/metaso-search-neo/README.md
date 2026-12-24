@@ -1,6 +1,6 @@
 # MetaSo Search Neo for Codex
 
-This Codex Plugin packages a dependency-free local MCP server and six focused skills around MetaSo's public and Open APIs. Optional browser account setup installs Playwright only when invoked.
+This Codex Plugin packages a dependency-free local MCP server and seven focused skills around MetaSo's public and Open APIs. Optional browser account setup installs Playwright only when invoked.
 
 Distributed in the [JASON Studio Plugins marketplace](https://github.com/jasonhejiahuan/jasonstu-plugins). The marketplace ID is `jasonstu-plugins`; the plugin ID remains `metaso-search-neo`.
 
@@ -105,6 +105,7 @@ The official MetaSo favicon is included as `assets/favicon.ico`; `assets/metaso-
 ## Focused skills
 
 - **MetaSo Auth** (`$metaso-auth`): Connect through local browser setup, inspect status, or cancel setup without exposing the Key.
+- **MetaSo Search Test** (`$metaso-search-test`) checks live search with one minimal tool call and reports results and credit usage.
 - **MetaSo Search** (`$metaso-search-neo`): Search web, academic, and media sources.
 - **MetaSo Reader** (`$metaso-reader`): Extract a webpage as Markdown or JSON.
 - **MetaSo Answer** (`$metaso-answer`): Answer questions with retrieval and citations.

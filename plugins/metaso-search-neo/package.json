@@ -1,6 +1,6 @@
 {
   "name": "metaso-search-neo-codex-plugin",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "private": true,
   "type": "module",
   "description": "Local MetaSo MCP with optional browser-based API Key setup.",

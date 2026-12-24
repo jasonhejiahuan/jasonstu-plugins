@@ -1,0 +1,5 @@
+interface:
+  display_name: "MetaSo Search Test"
+  short_description: "Check live search with one minimal request"
+  default_prompt: "Use $metaso-search-test to check whether MetaSo Search works."
+  brand_color: "#2457D6"

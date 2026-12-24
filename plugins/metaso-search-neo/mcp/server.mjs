@@ -10,7 +10,7 @@ import { AuthManager } from "./auth.mjs";
 
 const SERVER_INFO = {
   name: "metaso-search-neo",
-  version: "0.3.2",
+  version: "0.3.3",
 };
 const SUPPORTED_PROTOCOLS = new Set(["2025-06-18", "2025-03-26", "2024-11-05"]);
 
